@@ -72,6 +72,18 @@
 </div>
 
 <h2>Event Engagement Library</h2>
+
+<!-- Sorting / Ranking Controls -->
+<label for="sortSelect"><b>Sort By:</b> </label>
+<select id="sortSelect">
+  <option value="Date">Date</option>
+  <option value="Event Type">Type</option>
+  <option value="Attendance">Attendance</option>
+  <option value="AvgRating">Avg Rating</option>
+  <option value="WouldAttend%">% Would Attend Again</option>
+  <option value="EngagementIndex">Engagement Index</option>
+</select>
+
 <div class="event-library" id="event-library"></div>
 
 <!-- Event Detail Modal -->
@@ -165,7 +177,89 @@ async function loadCSV(path) {
   });
 
   // EVENT LIBRARY
-  const library = document.querySelector("#event-library");
+const library = document.querySelector("#event-library");
+
+function renderLibrary(eventsArray) {
+  library.innerHTML = '';
+  eventsArray.forEach(ev=>{
+    const card = document.createElement("div");
+
+    // color class
+    const eiClass = ev.EngagementIndex>80?'high-ei':ev.EngagementIndex>50?'med-ei':'low-ei';
+    card.className = `event-card ${eiClass}`;
+
+    card.innerHTML = `
+      <h3>${ev['Event Name']}</h3>
+      <p><b>Date:</b> ${ev.Date}</p>
+      <p><b>Type:</b> ${ev['Event Type']}</p>
+      <p><b>Attendance:</b> ${ev.Attendance}</p>
+      <p><b>Avg Rating:</b> ${ev.AvgRating.toFixed(2)}</p>
+      <p><b>% Would Attend Again:</b> ${(ev['WouldAttend%']*100).toFixed(0)}%</p>
+      <p><b>Engagement Index:</b></p>
+      <div class="ei-bar" style="background:${ev.EngagementIndex>80?'green':ev.EngagementIndex>50?'gold':'red'}"></div>
+      <div class="tooltip">Engagement Index: ${ev.EngagementIndex.toFixed(1)}</div>
+    `;
+
+    // Animate mini EI bar
+    card.addEventListener('mouseenter', () => {
+      const bar = card.querySelector('.ei-bar');
+      bar.style.width = ev.EngagementIndex + '%';
+    });
+    card.addEventListener('mouseleave', () => {
+      const bar = card.querySelector('.ei-bar');
+      bar.style.width = '0';
+    });
+
+    // MODAL
+    card.onclick = () => {
+      document.getElementById('modalEventName').innerText = ev['Event Name'];
+      document.getElementById('modalDate').innerText = ev.Date;
+      document.getElementById('modalType').innerText = ev['Event Type'];
+      document.getElementById('modalAttendance').innerText = ev.Attendance;
+      document.getElementById('modalAvgRating').innerText = ev.AvgRating.toFixed(2);
+      document.getElementById('modalWouldAttend').innerText = (ev['WouldAttend%']*100).toFixed(0) + '%';
+
+      const eiBar = document.getElementById('modalEI');
+      eiBar.style.width = ev.EngagementIndex + '%';
+      eiBar.style.background = ev.EngagementIndex > 80 ? 'green' : ev.EngagementIndex > 50 ? 'gold' : 'red';
+
+      const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
+      const tbody = document.querySelector('#modalComments tbody');
+      tbody.innerHTML = '';
+      responses.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.Timestamp}</td><td>${r.Rating}</td><td>${r.Comment}</td><td>${r['Would you attend again?']}</td>`;
+        tbody.appendChild(tr);
+      });
+
+      if ($.fn.DataTable.isDataTable('#modalComments')) $('#modalComments').DataTable().destroy();
+      $('#modalComments').DataTable({ paging:true, searching:true });
+
+      document.getElementById('eventModal').style.display = 'block';
+    };
+
+    library.appendChild(card);
+  });
+}
+
+// Initial render
+renderLibrary(events);
+
+// SORTING FEATURE
+document.getElementById('sortSelect').addEventListener('change', (e)=>{
+  const sortBy = e.target.value;
+  const sorted = [...events].sort((a,b)=>{
+    if(sortBy === 'Date') return new Date(a.Date) - new Date(b.Date);
+    if(sortBy === 'Event Type') return a['Event Type'].localeCompare(b['Event Type']);
+    if(sortBy === 'Attendance') return b.Attendance - a.Attendance;
+    if(sortBy === 'AvgRating') return b.AvgRating - a.AvgRating;
+    if(sortBy === 'WouldAttend%') return b['WouldAttend%'] - a['WouldAttend%'];
+    if(sortBy === 'EngagementIndex') return b.EngagementIndex - a.EngagementIndex;
+    return 0;
+  });
+  renderLibrary(sorted);
+});
+
   events.forEach(ev=>{
     const card = document.createElement("div");
 
