@@ -19,15 +19,34 @@
   .charts { display:flex; gap:30px; margin-bottom:30px; }
   .chart-container { background:white; padding:20px; border-radius:12px; flex:1; box-shadow:0 4px 8px rgba(0,0,0,0.1);}
   .event-library { display:flex; flex-wrap:wrap; gap:20px; }
-  .event-card { background:white; padding:15px; border-radius:12px; width:250px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.1); }
-  .event-card:hover { transform:scale(1.05); transition:0.2s; }
-  .ei-bar { height:12px; border-radius:6px; background:green; margin-top:5px; }
+  .event-card { 
+    background:white; padding:15px; border-radius:12px; width:250px; cursor:pointer; 
+    box-shadow:0 2px 6px rgba(0,0,0,0.1); position:relative; transition:0.3s; 
+  }
+  .event-card:hover { transform:scale(1.05); }
+  
+  /* Engagement Index bar */
+  .ei-bar { height:12px; border-radius:6px; background:green; margin-top:5px; width:0; transition: width 0.6s ease; }
+
+  /* Tooltip */
+  .event-card .tooltip {
+    visibility:hidden; background: rgba(0,0,0,0.8); color:#fff; text-align:center; 
+    padding:4px 8px; border-radius:6px; position:absolute; z-index:10; bottom:105%; 
+    left:50%; transform:translateX(-50%); font-size:12px; white-space:nowrap; opacity:0; 
+    transition: opacity 0.2s;
+  }
+  .event-card:hover .tooltip { visibility:visible; opacity:1; }
+
+  /* Border glow by engagement */
+  .event-card.high-ei { border: 2px solid green; box-shadow:0 2px 10px rgba(0,128,0,0.5); }
+  .event-card.med-ei { border: 2px solid gold; box-shadow:0 2px 10px rgba(218,165,32,0.5); }
+  .event-card.low-ei { border: 2px solid red; box-shadow:0 2px 10px rgba(255,0,0,0.5); }
 
   /* Modal styles */
   #eventModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:999; }
   #eventModal .modal-content { background:white; border-radius:12px; max-width:600px; margin:50px auto; padding:20px; position:relative; }
   #modalClose { position:absolute; top:10px; right:15px; cursor:pointer; font-size:20px; }
-  
+
 </style>
 </head>
 <body>
@@ -53,9 +72,7 @@
 </div>
 
 <h2>Event Engagement Library</h2>
-<div class="event-library" id="event-library">
-  <!-- Event cards will go here -->
-</div>
+<div class="event-library" id="event-library"></div>
 
 <!-- Event Detail Modal -->
 <div id="eventModal">
@@ -86,11 +103,9 @@
 </div>
 
 <script>
-// ------------------- CONFIG -------------------
 const EVENTS_CSV = "events.csv"; 
 const ENGAGEMENT_CSV = "engagement.csv";
 
-// ------------------- UTIL -------------------
 function parseCSV(csvText) {
   const lines = csvText.trim().split("\n");
   const headers = lines.shift().split(",");
@@ -106,7 +121,6 @@ async function loadCSV(path) {
   return parseCSV(text);
 }
 
-// ------------------- MAIN -------------------
 (async function(){
   const events = await loadCSV(EVENTS_CSV);
   const engagement = await loadCSV(ENGAGEMENT_CSV);
@@ -127,13 +141,13 @@ async function loadCSV(path) {
     ev['EngagementIndex'] = (attendanceScore*0.4 + ratingScore*0.4 + wouldAttendScore*0.2)*100;
   });
 
-  // ------------------- SCORECARDS -------------------
+  // SCORECARDS
   document.querySelector("#total-attendance h2").innerText = events.reduce((a,b)=>a+ +b.Attendance,0);
   document.querySelector("#avg-rating h2").innerText = (events.reduce((a,b)=>a+ +b.AvgRating,0)/events.length).toFixed(2);
   document.querySelector("#avg-ei h2").innerText = (events.reduce((a,b)=>a+ +b.EngagementIndex,0)/events.length).toFixed(2);
   document.querySelector("#total-events h2").innerText = events.length;
 
-  // ------------------- CHARTS -------------------
+  // CHARTS
   const months = [...new Set(events.map(e=>e['Month Name']))];
   const monthlyAttendance = months.map(m=>events.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.Attendance,0));
   const monthlyEI = months.map(m=>events.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.EngagementIndex,0)/events.filter(e=>e['Month Name']===m).length);
@@ -150,11 +164,15 @@ async function loadCSV(path) {
     options:{ responsive:true, tension:0.3 }
   });
 
-  // ------------------- EVENT LIBRARY -------------------
+  // EVENT LIBRARY
   const library = document.querySelector("#event-library");
   events.forEach(ev=>{
     const card = document.createElement("div");
-    card.className="event-card";
+
+    // color class
+    const eiClass = ev.EngagementIndex>80?'high-ei':ev.EngagementIndex>50?'med-ei':'low-ei';
+    card.className = `event-card ${eiClass}`;
+
     card.innerHTML = `
       <h3>${ev['Event Name']}</h3>
       <p><b>Date:</b> ${ev.Date}</p>
@@ -163,9 +181,21 @@ async function loadCSV(path) {
       <p><b>Avg Rating:</b> ${ev.AvgRating.toFixed(2)}</p>
       <p><b>% Would Attend Again:</b> ${(ev['WouldAttend%']*100).toFixed(0)}%</p>
       <p><b>Engagement Index:</b></p>
-      <div class="ei-bar" style="width:${ev.EngagementIndex}%; background:${ev.EngagementIndex>80?'green':ev.EngagementIndex>50?'gold':'red'}"></div>
+      <div class="ei-bar" style="background:${ev.EngagementIndex>80?'green':ev.EngagementIndex>50?'gold':'red'}"></div>
+      <div class="tooltip">Engagement Index: ${ev.EngagementIndex.toFixed(1)}</div>
     `;
 
+    // Animate mini EI bar
+    card.addEventListener('mouseenter', () => {
+      const bar = card.querySelector('.ei-bar');
+      bar.style.width = ev.EngagementIndex + '%';
+    });
+    card.addEventListener('mouseleave', () => {
+      const bar = card.querySelector('.ei-bar');
+      bar.style.width = '0';
+    });
+
+    // MODAL
     card.onclick = () => {
       document.getElementById('modalEventName').innerText = ev['Event Name'];
       document.getElementById('modalDate').innerText = ev.Date;
@@ -183,12 +213,7 @@ async function loadCSV(path) {
       tbody.innerHTML = '';
       responses.forEach(r => {
         const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>${r.Timestamp}</td>
-          <td>${r.Rating}</td>
-          <td>${r.Comment}</td>
-          <td>${r['Would you attend again?']}</td>
-        `;
+        tr.innerHTML = `<td>${r.Timestamp}</td><td>${r.Rating}</td><td>${r.Comment}</td><td>${r['Would you attend again?']}</td>`;
         tbody.appendChild(tr);
       });
 
@@ -201,13 +226,11 @@ async function loadCSV(path) {
     library.appendChild(card);
   });
 
-  // ------------------- CLOSE MODAL -------------------
   document.getElementById('modalClose').onclick = () => {
     document.getElementById('eventModal').style.display = 'none';
   };
 
 })();
 </script>
-
 </body>
 </html>
