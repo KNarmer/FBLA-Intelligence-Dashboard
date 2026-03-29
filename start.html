@@ -19,9 +19,15 @@
   .charts { display:flex; gap:30px; margin-bottom:30px; }
   .chart-container { background:white; padding:20px; border-radius:12px; flex:1; box-shadow:0 4px 8px rgba(0,0,0,0.1);}
   .event-library { display:flex; flex-wrap:wrap; gap:20px; }
-  .event-card { background:white; padding:15px; border-radius:12px; width:250px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.1);}
+  .event-card { background:white; padding:15px; border-radius:12px; width:250px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.1); }
   .event-card:hover { transform:scale(1.05); transition:0.2s; }
   .ei-bar { height:12px; border-radius:6px; background:green; margin-top:5px; }
+
+  /* Modal styles */
+  #eventModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:999; }
+  #eventModal .modal-content { background:white; border-radius:12px; max-width:600px; margin:50px auto; padding:20px; position:relative; }
+  #modalClose { position:absolute; top:10px; right:15px; cursor:pointer; font-size:20px; }
+  
 </style>
 </head>
 <body>
@@ -51,9 +57,36 @@
   <!-- Event cards will go here -->
 </div>
 
+<!-- Event Detail Modal -->
+<div id="eventModal">
+  <div class="modal-content">
+    <span id="modalClose">&times;</span>
+    <h2 id="modalEventName"></h2>
+    <p><b>Date:</b> <span id="modalDate"></span></p>
+    <p><b>Type:</b> <span id="modalType"></span></p>
+    <p><b>Attendance:</b> <span id="modalAttendance"></span></p>
+    <p><b>Avg Rating:</b> <span id="modalAvgRating"></span></p>
+    <p><b>% Would Attend Again:</b> <span id="modalWouldAttend"></span></p>
+    <p><b>Engagement Index:</b></p>
+    <div class="ei-bar" id="modalEI" style="height:12px; border-radius:6px;"></div>
+
+    <h3>Engagement Comments</h3>
+    <table id="modalComments" class="display" style="width:100%;">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Rating</th>
+          <th>Comment</th>
+          <th>Would Attend Again</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
 <script>
 // ------------------- CONFIG -------------------
-// CSV file paths (export your Google Sheet as CSV)
 const EVENTS_CSV = "events.csv"; 
 const ENGAGEMENT_CSV = "engagement.csv";
 
@@ -67,7 +100,6 @@ function parseCSV(csvText) {
   });
 }
 
-// ------------------- LOAD CSV DATA -------------------
 async function loadCSV(path) {
   const res = await fetch(path);
   const text = await res.text();
@@ -79,7 +111,6 @@ async function loadCSV(path) {
   const events = await loadCSV(EVENTS_CSV);
   const engagement = await loadCSV(ENGAGEMENT_CSV);
 
-  // Merge engagement into events
   const maxAttendance = Math.max(...events.map(e=>+e.Attendance));
   events.forEach(ev => {
     const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
@@ -90,7 +121,6 @@ async function loadCSV(path) {
 
     ev['AvgRating'] = avgRating;
     ev['WouldAttend%'] = percentWouldAttend;
-    // Engagement Index (0-100)
     const attendanceScore = +ev.Attendance / maxAttendance;
     const ratingScore = avgRating / 5;
     const wouldAttendScore = percentWouldAttend;
@@ -135,9 +165,46 @@ async function loadCSV(path) {
       <p><b>Engagement Index:</b></p>
       <div class="ei-bar" style="width:${ev.EngagementIndex}%; background:${ev.EngagementIndex>80?'green':ev.EngagementIndex>50?'gold':'red'}"></div>
     `;
-    card.onclick = ()=>alert(`Detailed view placeholder for ${ev['Event Name']}`); // Expand later
+
+    card.onclick = () => {
+      document.getElementById('modalEventName').innerText = ev['Event Name'];
+      document.getElementById('modalDate').innerText = ev.Date;
+      document.getElementById('modalType').innerText = ev['Event Type'];
+      document.getElementById('modalAttendance').innerText = ev.Attendance;
+      document.getElementById('modalAvgRating').innerText = ev.AvgRating.toFixed(2);
+      document.getElementById('modalWouldAttend').innerText = (ev['WouldAttend%']*100).toFixed(0) + '%';
+
+      const eiBar = document.getElementById('modalEI');
+      eiBar.style.width = ev.EngagementIndex + '%';
+      eiBar.style.background = ev.EngagementIndex > 80 ? 'green' : ev.EngagementIndex > 50 ? 'gold' : 'red';
+
+      const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
+      const tbody = document.querySelector('#modalComments tbody');
+      tbody.innerHTML = '';
+      responses.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r.Timestamp}</td>
+          <td>${r.Rating}</td>
+          <td>${r.Comment}</td>
+          <td>${r['Would you attend again?']}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      if ($.fn.DataTable.isDataTable('#modalComments')) $('#modalComments').DataTable().destroy();
+      $('#modalComments').DataTable({ paging:true, searching:true });
+
+      document.getElementById('eventModal').style.display = 'block';
+    };
+
     library.appendChild(card);
   });
+
+  // ------------------- CLOSE MODAL -------------------
+  document.getElementById('modalClose').onclick = () => {
+    document.getElementById('eventModal').style.display = 'none';
+  };
 
 })();
 </script>
