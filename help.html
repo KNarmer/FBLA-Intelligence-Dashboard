@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FBLA Dashboard Help</title>
+<style>
+  body { font-family:'Roboto', sans-serif; margin:30px; background:#f5f5f5; color:#333; }
+  h1 { color:#003DA5; font-size:2.2em; }
+  h2 { color:#FFB81C; margin-top:30px; font-size:1.6em; border-bottom:2px solid #003DA5; padding-bottom:5px; }
+  p { line-height:1.6; font-size:1em; }
+  ul { margin-left:20px; margin-bottom:15px; }
+  li { margin-bottom:8px; }
+  a.button {
+      text-decoration:none;
+      background:#003DA5;
+      color:white;
+      padding:10px 20px;
+      border-radius:8px;
+      font-weight:bold;
+      transition:0.3s;
+  }
+  a.button:hover { background:#FFB81C; color:#003DA5; }
+  .formula { background:#e8f0fe; border-left:5px solid #003DA5; padding:10px; margin:10px 0; font-family:'Courier New', monospace; }
+  .section-box { background:white; border-radius:12px; padding:20px; margin-bottom:20px; box-shadow:0 4px 10px rgba(0,0,0,0.1); }
+  .highlight { color:#003DA5; font-weight:bold; }
+</style>
+</head>
+<body>
+
+<h1>FBLA Intelligence Dashboard - Help & Guide</h1>
+
+<a href="start.html" class="button">◀ Back to Dashboard</a>
+
+<div class="section-box">
+<h2>1. Scorecards</h2>
+<p>The top scorecards provide quick insights:</p>
+<ul>
+  <li><span class="highlight">Avg Attendance:</span> The average number of attendees per event.</li>
+  <li><span class="highlight">Avg Rating:</span> Average rating from all engagement responses (scale 1–5).</li>
+  <li><span class="highlight">Avg Engagement Index (EI):</span> Composite metric combining attendance, ratings, and % who would attend again.</li>
+  <li><span class="highlight">Total Events:</span> Number of events loaded in the dashboard.</li>
+</ul>
+</div>
+
+<div class="section-box">
+<h2>2. Charts</h2>
+<p>The dashboard includes two main charts:</p>
+<ul>
+  <li><b>Monthly Attendance Chart:</b> Total attendees per month.</li>
+  <li><b>Avg Engagement Index Chart:</b> Shows trends of engagement across months.</li>
+</ul>
+<p>Hover over chart points to see exact values. These charts are responsive and update automatically from the CSV data.</p>
+</div>
+
+<div class="section-box">
+<h2>3. Event Engagement Library</h2>
+<p>This section displays all events as interactive cards. Features include:</p>
+<ul>
+  <li><b>Sort By:</b> Choose a metric to rank events (Date, Type, Attendance, Avg Rating, % Would Attend Again, Engagement Index).</li>
+  <li><b>Filter by Type:</b> Dropdown allows filtering events by category (e.g., Meeting, Competition, Volunteer).</li>
+  <li><b>Engagement Index Bar:</b> Visual bar representing overall engagement. Hover to see numeric value.</li>
+  <li><b>Click Event Card:</b> Opens modal with detailed stats and engagement comments.</li>
+</ul>
+</div>
+
+<div class="section-box">
+<h2>4. Event Modal</h2>
+<p>Clicking on an event card opens a modal with:</p>
+<ul>
+  <li><b>Date and Type:</b> Event date and category.</li>
+  <li><b>Attendance & Ratings:</b> Shows event attendance and average rating.</li>
+  <li><b>% Would Attend Again:</b> Fraction of attendees likely to return.</li>
+  <li><b>Engagement Index:</b> Colored bar and numeric value (green = high, gold = medium, red = low).</li>
+  <li><b>Engagement Comments Table:</b> Searchable and sortable table of all attendee feedback.</li>
+</ul>
+</div>
+
+<div class="section-box">
+<h2>5. Formulas</h2>
+<p>The dashboard uses these formulas:</p>
+
+<div class="formula">
+  <b>Average Rating:</b><br>
+  Avg Rating = (Sum of all Ratings) ÷ (Number of Responses)
+</div>
+
+<div class="formula">
+  <b>% Would Attend Again:</b><br>
+  % Would Attend Again = (Number of "Yes" responses) ÷ (Total Responses) × 100
+</div>
+
+<div class="formula">
+  <b>Engagement Index (EI):</b><br>
+  EI = (Attendance Score × 0.4) + (Rating Score × 0.4) + (Would Attend Score × 0.2) × 100<br>
+  where:<br>
+  - Attendance Score = Event Attendance ÷ Max Attendance across all events<br>
+  - Rating Score = Avg Rating ÷ 5<br>
+  - Would Attend Score = % Would Attend Again ÷ 100
+</div>
+
+<div class="formula">
+  <b>Average Attendance:</b><br>
+  Avg Attendance = (Sum of all Event Attendances) ÷ (Number of Events)
+</div>
+</div>
+
+<div class="section-box">
+<h2>6. Tips & Nuances</h2>
+<ul>
+  <li>Hover over mini EI bars on event cards to animate and see exact values.</li>
+  <li>High engagement events have green borders, medium gold, low red.</li>
+  <li>Sorting by Type and filtering allows for fast comparison between categories.</li>
+  <li>All data is dynamic and will update if CSV files are refreshed.</li>
+  <li>Charts, cards, and modals are fully responsive for different screen sizes.</li>
+</ul>
+</div>
+
+<a href="start.html" class="button">◀ Back to Dashboard</a>
+
+</body>
+</html>

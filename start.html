@@ -18,17 +18,13 @@
   .card h2 { margin:0; color:#FFB81C; }
   .charts { display:flex; gap:30px; margin-bottom:30px; }
   .chart-container { background:white; padding:20px; border-radius:12px; flex:1; box-shadow:0 4px 8px rgba(0,0,0,0.1);}
-  .event-library { display:flex; flex-wrap:wrap; gap:20px; }
+  .event-library { display:flex; flex-wrap:wrap; gap:20px; margin-top:10px;}
   .event-card { 
     background:white; padding:15px; border-radius:12px; width:250px; cursor:pointer; 
     box-shadow:0 2px 6px rgba(0,0,0,0.1); position:relative; transition:0.3s; 
   }
   .event-card:hover { transform:scale(1.05); }
-  
-  /* Engagement Index bar */
   .ei-bar { height:12px; border-radius:6px; background:green; margin-top:5px; width:0; transition: width 0.6s ease; }
-
-  /* Tooltip */
   .event-card .tooltip {
     visibility:hidden; background: rgba(0,0,0,0.8); color:#fff; text-align:center; 
     padding:4px 8px; border-radius:6px; position:absolute; z-index:10; bottom:105%; 
@@ -36,23 +32,33 @@
     transition: opacity 0.2s;
   }
   .event-card:hover .tooltip { visibility:visible; opacity:1; }
-
-  /* Border glow by engagement */
   .event-card.high-ei { border: 2px solid green; box-shadow:0 2px 10px rgba(0,128,0,0.5); }
   .event-card.med-ei { border: 2px solid gold; box-shadow:0 2px 10px rgba(218,165,32,0.5); }
   .event-card.low-ei { border: 2px solid red; box-shadow:0 2px 10px rgba(255,0,0,0.5); }
-
-  /* Modal styles */
   #eventModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:999; }
   #eventModal .modal-content { background:white; border-radius:12px; max-width:600px; margin:50px auto; padding:20px; position:relative; }
   #modalClose { position:absolute; top:10px; right:15px; cursor:pointer; font-size:20px; }
-
 </style>
 </head>
 <body>
 
 <h1>FBLA Intelligence Dashboard</h1>
-
+<!-- Place this right under the <h1>FBLA Intelligence Dashboard</h1> -->
+<div style="margin-bottom:20px;">
+  <a href="help.html" style="
+      text-decoration:none;
+      background:#003DA5;
+      color:white;
+      padding:10px 20px;
+      border-radius:8px;
+      font-weight:bold;
+      transition:0.3s;
+    "
+    onmouseover="this.style.background='#FFB81C'; this.style.color='#003DA5';"
+    onmouseout="this.style.background='#003DA5'; this.style.color='white';">
+    Help
+  </a>
+</div>
 <!-- Scorecards -->
 <div class="scorecards">
   <div class="card" id="total-attendance"><h2>0</h2><p>Total Attendance</p></div>
@@ -74,15 +80,31 @@
 <h2>Event Engagement Library</h2>
 
 <!-- Sorting / Ranking Controls -->
-<label for="sortSelect"><b>Sort By:</b> </label>
-<select id="sortSelect">
-  <option value="Date">Date</option>
-  <option value="Event Type">Type</option>
-  <option value="Attendance">Attendance</option>
-  <option value="AvgRating">Avg Rating</option>
-  <option value="WouldAttend%">% Would Attend Again</option>
-  <option value="EngagementIndex">Engagement Index</option>
-</select>
+<div style="display:flex; gap:20px; margin-bottom:15px; align-items:center;">
+  <div>
+    <label for="sortSelect"><b>Sort By:</b></label>
+    <select id="sortSelect">
+      <option value="Date">Date</option>
+      <option value="Attendance">Attendance</option>
+      <option value="AvgRating">Avg Rating</option>
+      <option value="WouldAttend%">% Would Attend Again</option>
+      <option value="EngagementIndex">Engagement Index</option>
+    </select>
+    <button id="sortToggle" style="margin-left:5px;">▼</button>
+  </div>
+  <div>
+    <label for="typeFilter"><b>Filter By Type:</b></label>
+    <select id="typeFilter">
+      <option value="All">All</option>
+      <option value="Meeting">Meeting</option>
+      <option value="Competition">Competition</option>
+      <option value="Volunteer">Volunteer</option>
+      <option value="Social">Social</option>
+      <option value="Workshop">Workshop</option>
+      <option value="Outreach">Outreach</option>
+    </select>
+  </div>
+</div>
 
 <div class="event-library" id="event-library"></div>
 
@@ -97,7 +119,7 @@
     <p><b>Avg Rating:</b> <span id="modalAvgRating"></span></p>
     <p><b>% Would Attend Again:</b> <span id="modalWouldAttend"></span></p>
     <p><b>Engagement Index:</b></p>
-    <div class="ei-bar" id="modalEI" style="height:12px; border-radius:6px;"></div>
+    <div class="ei-bar" id="modalEI"></div>
 
     <h3>Engagement Comments</h3>
     <table id="modalComments" class="display" style="width:100%;">
@@ -154,7 +176,9 @@ async function loadCSV(path) {
   });
 
   // SCORECARDS
-  document.querySelector("#total-attendance h2").innerText = events.reduce((a,b)=>a+ +b.Attendance,0);
+  // Average Attendance instead of Total
+document.querySelector("#total-attendance h2").innerText = (events.reduce((a,b)=>a+ +b.Attendance,0)/events.length).toFixed(1);
+document.querySelector("#total-attendance p").innerText = "Avg Attendance";
   document.querySelector("#avg-rating h2").innerText = (events.reduce((a,b)=>a+ +b.AvgRating,0)/events.length).toFixed(2);
   document.querySelector("#avg-ei h2").innerText = (events.reduce((a,b)=>a+ +b.EngagementIndex,0)/events.length).toFixed(2);
   document.querySelector("#total-events h2").innerText = events.length;
@@ -176,153 +200,86 @@ async function loadCSV(path) {
     options:{ responsive:true, tension:0.3 }
   });
 
-  // EVENT LIBRARY
-const library = document.querySelector("#event-library");
+  // EVENT LIBRARY WITH SORTING, FILTERING & ANIMATION
+  const library = document.querySelector("#event-library");
+  let sortAsc = false, currentSort='Date', currentFilter='All';
 
-function renderLibrary(eventsArray) {
-  library.innerHTML = '';
-  eventsArray.forEach(ev=>{
-    const card = document.createElement("div");
+  function renderLibrary(eventsArray) {
+    library.innerHTML = '';
+    eventsArray.forEach(ev=>{
+      if(currentFilter !== 'All' && ev['Event Type'] !== currentFilter) return;
+      const eiClass = ev.EngagementIndex>80?'high-ei':ev.EngagementIndex>50?'med-ei':'low-ei';
+      const card = document.createElement("div");
+      card.className = `event-card ${eiClass}`;
+      card.innerHTML = `
+        <h3>${ev['Event Name']}</h3>
+        <p><b>Date:</b> ${ev.Date}</p>
+        <p><b>Type:</b> ${ev['Event Type']}</p>
+        <p><b>Attendance:</b> ${ev.Attendance}</p>
+        <p><b>Avg Rating:</b> ${ev.AvgRating.toFixed(2)}</p>
+        <p><b>% Would Attend Again:</b> ${(ev['WouldAttend%']*100).toFixed(0)}%</p>
+        <p><b>Engagement Index:</b></p>
+        <div class="ei-bar" style="background:${ev.EngagementIndex>80?'green':ev.EngagementIndex>50?'gold':'red'}"></div>
+        <div class="tooltip">Engagement Index: ${ev.EngagementIndex.toFixed(1)}</div>
+      `;
+      // Animate mini EI bar
+      card.addEventListener('mouseenter', () => { card.querySelector('.ei-bar').style.width = ev.EngagementIndex + '%'; });
+      card.addEventListener('mouseleave', () => { card.querySelector('.ei-bar').style.width = '0'; });
 
-    // color class
-    const eiClass = ev.EngagementIndex>80?'high-ei':ev.EngagementIndex>50?'med-ei':'low-ei';
-    card.className = `event-card ${eiClass}`;
+      // Modal
+      card.onclick = () => {
+        document.getElementById('modalEventName').innerText = ev['Event Name'];
+        document.getElementById('modalDate').innerText = ev.Date;
+        document.getElementById('modalType').innerText = ev['Event Type'];
+        document.getElementById('modalAttendance').innerText = ev.Attendance;
+        document.getElementById('modalAvgRating').innerText = ev.AvgRating.toFixed(2);
+        document.getElementById('modalWouldAttend').innerText = (ev['WouldAttend%']*100).toFixed(0) + '%';
+        const eiBar = document.getElementById('modalEI');
+        eiBar.style.width = ev.EngagementIndex + '%';
+        eiBar.style.background = ev.EngagementIndex > 80 ? 'green' : ev.EngagementIndex > 50 ? 'gold' : 'red';
+        const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
+        const tbody = document.querySelector('#modalComments tbody');
+        tbody.innerHTML = '';
+        responses.forEach(r => { tbody.innerHTML += `<tr><td>${r.Timestamp}</td><td>${r.Rating}</td><td>${r.Comment}</td><td>${r['Would you attend again?']}</td></tr>`; });
+        if ($.fn.DataTable.isDataTable('#modalComments')) $('#modalComments').DataTable().destroy();
+        $('#modalComments').DataTable({ paging:true, searching:true });
+        document.getElementById('eventModal').style.display = 'block';
+      };
 
-    card.innerHTML = `
-      <h3>${ev['Event Name']}</h3>
-      <p><b>Date:</b> ${ev.Date}</p>
-      <p><b>Type:</b> ${ev['Event Type']}</p>
-      <p><b>Attendance:</b> ${ev.Attendance}</p>
-      <p><b>Avg Rating:</b> ${ev.AvgRating.toFixed(2)}</p>
-      <p><b>% Would Attend Again:</b> ${(ev['WouldAttend%']*100).toFixed(0)}%</p>
-      <p><b>Engagement Index:</b></p>
-      <div class="ei-bar" style="background:${ev.EngagementIndex>80?'green':ev.EngagementIndex>50?'gold':'red'}"></div>
-      <div class="tooltip">Engagement Index: ${ev.EngagementIndex.toFixed(1)}</div>
-    `;
-
-    // Animate mini EI bar
-    card.addEventListener('mouseenter', () => {
-      const bar = card.querySelector('.ei-bar');
-      bar.style.width = ev.EngagementIndex + '%';
+      library.appendChild(card);
     });
-    card.addEventListener('mouseleave', () => {
-      const bar = card.querySelector('.ei-bar');
-      bar.style.width = '0';
+  }
+
+  function sortAndRender() {
+    const sorted = [...events].sort((a,b)=>{
+      let valA = a[currentSort], valB = b[currentSort];
+      if(currentSort==='Date'){ valA=new Date(valA); valB=new Date(valB); }
+      else if(currentSort==='Event Type'){ return a['Event Type'].localeCompare(b['Event Type']); }
+      else{ valA=+valA; valB=+valB; }
+      return sortAsc ? valA-valB : valB-valA;
     });
+    renderLibrary(sorted);
+  }
 
-    // MODAL
-    card.onclick = () => {
-      document.getElementById('modalEventName').innerText = ev['Event Name'];
-      document.getElementById('modalDate').innerText = ev.Date;
-      document.getElementById('modalType').innerText = ev['Event Type'];
-      document.getElementById('modalAttendance').innerText = ev.Attendance;
-      document.getElementById('modalAvgRating').innerText = ev.AvgRating.toFixed(2);
-      document.getElementById('modalWouldAttend').innerText = (ev['WouldAttend%']*100).toFixed(0) + '%';
+  // Initial render
+  sortAndRender();
 
-      const eiBar = document.getElementById('modalEI');
-      eiBar.style.width = ev.EngagementIndex + '%';
-      eiBar.style.background = ev.EngagementIndex > 80 ? 'green' : ev.EngagementIndex > 50 ? 'gold' : 'red';
-
-      const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
-      const tbody = document.querySelector('#modalComments tbody');
-      tbody.innerHTML = '';
-      responses.forEach(r => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${r.Timestamp}</td><td>${r.Rating}</td><td>${r.Comment}</td><td>${r['Would you attend again?']}</td>`;
-        tbody.appendChild(tr);
-      });
-
-      if ($.fn.DataTable.isDataTable('#modalComments')) $('#modalComments').DataTable().destroy();
-      $('#modalComments').DataTable({ paging:true, searching:true });
-
-      document.getElementById('eventModal').style.display = 'block';
-    };
-
-    library.appendChild(card);
+  document.getElementById('sortSelect').addEventListener('change', e=>{
+    currentSort = e.target.value;
+    sortAndRender();
   });
-}
-
-// Initial render
-renderLibrary(events);
-
-// SORTING FEATURE
-document.getElementById('sortSelect').addEventListener('change', (e)=>{
-  const sortBy = e.target.value;
-  const sorted = [...events].sort((a,b)=>{
-    if(sortBy === 'Date') return new Date(a.Date) - new Date(b.Date);
-    if(sortBy === 'Event Type') return a['Event Type'].localeCompare(b['Event Type']);
-    if(sortBy === 'Attendance') return b.Attendance - a.Attendance;
-    if(sortBy === 'AvgRating') return b.AvgRating - a.AvgRating;
-    if(sortBy === 'WouldAttend%') return b['WouldAttend%'] - a['WouldAttend%'];
-    if(sortBy === 'EngagementIndex') return b.EngagementIndex - a.EngagementIndex;
-    return 0;
+  document.getElementById('sortToggle').addEventListener('click', e=>{
+    sortAsc = !sortAsc;
+    e.target.textContent = sortAsc?'▲':'▼';
+    sortAndRender();
   });
-  renderLibrary(sorted);
-});
-
-  events.forEach(ev=>{
-    const card = document.createElement("div");
-
-    // color class
-    const eiClass = ev.EngagementIndex>80?'high-ei':ev.EngagementIndex>50?'med-ei':'low-ei';
-    card.className = `event-card ${eiClass}`;
-
-    card.innerHTML = `
-      <h3>${ev['Event Name']}</h3>
-      <p><b>Date:</b> ${ev.Date}</p>
-      <p><b>Type:</b> ${ev['Event Type']}</p>
-      <p><b>Attendance:</b> ${ev.Attendance}</p>
-      <p><b>Avg Rating:</b> ${ev.AvgRating.toFixed(2)}</p>
-      <p><b>% Would Attend Again:</b> ${(ev['WouldAttend%']*100).toFixed(0)}%</p>
-      <p><b>Engagement Index:</b></p>
-      <div class="ei-bar" style="background:${ev.EngagementIndex>80?'green':ev.EngagementIndex>50?'gold':'red'}"></div>
-      <div class="tooltip">Engagement Index: ${ev.EngagementIndex.toFixed(1)}</div>
-    `;
-
-    // Animate mini EI bar
-    card.addEventListener('mouseenter', () => {
-      const bar = card.querySelector('.ei-bar');
-      bar.style.width = ev.EngagementIndex + '%';
-    });
-    card.addEventListener('mouseleave', () => {
-      const bar = card.querySelector('.ei-bar');
-      bar.style.width = '0';
-    });
-
-    // MODAL
-    card.onclick = () => {
-      document.getElementById('modalEventName').innerText = ev['Event Name'];
-      document.getElementById('modalDate').innerText = ev.Date;
-      document.getElementById('modalType').innerText = ev['Event Type'];
-      document.getElementById('modalAttendance').innerText = ev.Attendance;
-      document.getElementById('modalAvgRating').innerText = ev.AvgRating.toFixed(2);
-      document.getElementById('modalWouldAttend').innerText = (ev['WouldAttend%']*100).toFixed(0) + '%';
-
-      const eiBar = document.getElementById('modalEI');
-      eiBar.style.width = ev.EngagementIndex + '%';
-      eiBar.style.background = ev.EngagementIndex > 80 ? 'green' : ev.EngagementIndex > 50 ? 'gold' : 'red';
-
-      const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
-      const tbody = document.querySelector('#modalComments tbody');
-      tbody.innerHTML = '';
-      responses.forEach(r => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${r.Timestamp}</td><td>${r.Rating}</td><td>${r.Comment}</td><td>${r['Would you attend again?']}</td>`;
-        tbody.appendChild(tr);
-      });
-
-      if ($.fn.DataTable.isDataTable('#modalComments')) $('#modalComments').DataTable().destroy();
-      $('#modalComments').DataTable({ paging:true, searching:true });
-
-      document.getElementById('eventModal').style.display = 'block';
-    };
-
-    library.appendChild(card);
+  document.getElementById('typeFilter').addEventListener('change', e=>{
+    currentFilter = e.target.value;
+    sortAndRender();
   });
 
-  document.getElementById('modalClose').onclick = () => {
-    document.getElementById('eventModal').style.display = 'none';
-  };
+  // Close modal
+  document.getElementById('modalClose').onclick = () => { document.getElementById('eventModal').style.display = 'none'; };
 
 })();
 </script>
