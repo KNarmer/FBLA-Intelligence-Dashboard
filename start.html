@@ -11,44 +11,88 @@
 <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
 
 <style>
-  body { font-family: 'Roboto', sans-serif; margin:20px; background:#f5f5f5; }
-  h1 { color:#003DA5; }
-  .scorecards { display:flex; gap:20px; margin-bottom:30px; }
-  .card { background:white; padding:20px; border-radius:12px; flex:1; box-shadow:0 4px 8px rgba(0,0,0,0.1); text-align:center;}
-  .card h2 { margin:0; color:#FFB81C; }
-  .charts { display:flex; gap:30px; margin-bottom:30px; }
-  .chart-container { background:white; padding:20px; border-radius:12px; flex:1; box-shadow:0 4px 8px rgba(0,0,0,0.1);}
-  .event-library { display:flex; flex-wrap:wrap; gap:20px; margin-top:15px; }
-  .event-card { 
-    background:white; padding:15px; border-radius:12px; width:250px; cursor:pointer; 
-    box-shadow:0 2px 6px rgba(0,0,0,0.1); position:relative; transition:0.3s; 
-  }
-  .event-card:hover { transform:scale(1.05); }
+/* ----------- GENERAL STYLES ----------- */
+body { font-family: 'Roboto', sans-serif; margin:0; background:#f5f5f5; display:flex; }
+h1 { color:#003DA5; margin-bottom:20px; }
 
-  .ei-bar { height:12px; border-radius:6px; background:green; margin-top:5px; width:0; transition: width 0.6s ease; }
-  .event-card .tooltip {
-    visibility:hidden; background: rgba(0,0,0,0.8); color:#fff; text-align:center; 
-    padding:4px 8px; border-radius:6px; position:absolute; z-index:10; bottom:105%; 
-    left:50%; transform:translateX(-50%); font-size:12px; white-space:nowrap; opacity:0; 
-    transition: opacity 0.2s;
-  }
-  .event-card:hover .tooltip { visibility:visible; opacity:1; }
+/* ----------- SIDEBAR ----------- */
+.sidebar {
+  width:220px;
+  background:#003DA5;
+  color:white;
+  height:100vh;
+  padding-top:20px;
+  position:fixed;
+  top:0; left:0;
+  display:flex; flex-direction:column; gap:10px;
+  box-shadow:2px 0 10px rgba(0,0,0,0.2);
+}
+.sidebar a {
+  color:white;
+  padding:12px 20px;
+  text-decoration:none;
+  font-weight:500;
+  border-left:4px solid transparent;
+  transition: all 0.2s;
+}
+.sidebar a:hover {
+  background:#002080;
+  border-left:4px solid #FFB81C;
+}
+.sidebar a.active {
+  background:#002080;
+  border-left:4px solid #FFB81C;
+}
 
-  .event-card.high-ei { border: 2px solid green; box-shadow:0 2px 10px rgba(0,128,0,0.5); }
-  .event-card.med-ei { border: 2px solid gold; box-shadow:0 2px 10px rgba(218,165,32,0.5); }
-  .event-card.low-ei { border: 2px solid red; box-shadow:0 2px 10px rgba(255,0,0,0.5); }
+/* ----------- MAIN CONTENT ----------- */
+.main-content {
+  margin-left:240px;
+  padding:20px;
+  width:100%;
+}
 
-  #eventModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:999; }
-  #eventModal .modal-content { background:white; border-radius:12px; max-width:600px; margin:50px auto; padding:20px; position:relative; }
-  #modalClose { position:absolute; top:10px; right:15px; cursor:pointer; font-size:20px; }
+/* ----------- SCORECARDS ----------- */
+.scorecards { display:flex; gap:20px; margin-bottom:30px; flex-wrap:wrap; }
+.card { background:white; padding:20px; border-radius:12px; flex:1; box-shadow:0 4px 8px rgba(0,0,0,0.1); text-align:center;}
+.card h2 { margin:0; color:#FFB81C; }
 
-  /* Filter buttons */
-  #typeFilters button { margin-right:5px; padding:5px 10px; border:none; border-radius:6px; background:#003DA5; color:white; cursor:pointer; transition:0.2s; }
-  #typeFilters button:hover { background:#FFB81C; color:#003DA5; }
+/* ----------- CHARTS ----------- */
+.charts { display:flex; gap:30px; margin-bottom:30px; flex-wrap:wrap; }
+.chart-container { background:white; padding:20px; border-radius:12px; flex:1; box-shadow:0 4px 8px rgba(0,0,0,0.1);}
+
+/* ----------- EVENT LIBRARY ----------- */
+.event-library { display:flex; flex-wrap:wrap; gap:20px; }
+.event-card { 
+  background:white; padding:15px; border-radius:12px; width:250px; cursor:pointer; 
+  box-shadow:0 2px 6px rgba(0,0,0,0.1); position:relative; transition:0.3s; 
+}
+.event-card:hover { transform:scale(1.05); }
+.ei-bar { height:12px; border-radius:6px; margin-top:5px; width:0; transition: width 0.6s ease; }
+
+/* ----------- TYPE FILTER BUTTONS ----------- */
+#typeFilters { margin-bottom:20px; }
+.type-btn { margin-right:8px; margin-bottom:5px; padding:6px 12px; border:none; border-radius:8px; background:#FFB81C; color:#003DA5; cursor:pointer; font-weight:500; transition:0.2s;}
+.type-btn:hover { background:#e6a900; }
+.type-btn.active { background:#003DA5; color:#FFB81C; border:2px solid #FFB81C; }
+
+/* ----------- MODAL ----------- */
+#eventModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:999; }
+#eventModal .modal-content { background:white; border-radius:12px; max-width:600px; margin:50px auto; padding:20px; position:relative; }
+#modalClose { position:absolute; top:10px; right:15px; cursor:pointer; font-size:20px; }
+
 </style>
 </head>
 <body>
 
+<!-- SIDEBAR NAVIGATION -->
+<div class="sidebar">
+  <a href="start.html" class="active">Dashboard</a>
+  <a href="help.html">Help</a>
+  <a href="charts.html">Charts</a>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main-content">
 <h1>FBLA Intelligence Dashboard</h1>
 
 <!-- Scorecards -->
@@ -72,10 +116,9 @@
 <h2>Event Engagement Library</h2>
 
 <!-- Type Filter Buttons -->
-<!-- Type Filter Buttons -->
 <div id="typeFilters">
   <b>Filter by Type:</b>
-  <button class="type-btn" data-type="All">All</button>
+  <button class="type-btn active" data-type="All">All</button>
   <button class="type-btn" data-type="Meeting">Meeting</button>
   <button class="type-btn" data-type="Competition">Competition</button>
   <button class="type-btn" data-type="Volunteer">Volunteer</button>
@@ -83,7 +126,7 @@
   <button class="type-btn" data-type="Social">Social</button>
 </div>
 
-<!-- Sort Dropdown -->
+<!-- Sort -->
 <label for="sortSelect"><b>Sort By:</b> </label>
 <select id="sortSelect">
   <option value="Date">Date</option>
@@ -96,7 +139,7 @@
 
 <div class="event-library" id="event-library"></div>
 
-<!-- Event Modal -->
+<!-- MODAL -->
 <div id="eventModal">
   <div class="modal-content">
     <span id="modalClose">&times;</span>
@@ -107,7 +150,7 @@
     <p><b>Avg Rating:</b> <span id="modalAvgRating"></span></p>
     <p><b>% Would Attend Again:</b> <span id="modalWouldAttend"></span></p>
     <p><b>Engagement Index:</b></p>
-    <div class="ei-bar" id="modalEI" style="height:12px; border-radius:6px;"></div>
+    <div class="ei-bar" id="modalEI"></div>
 
     <h3>Engagement Comments</h3>
     <table id="modalComments" class="display" style="width:100%;">
@@ -125,19 +168,9 @@
 </div>
 
 <script>
+// ------------------- CSV & PARSING -------------------
 const EVENTS_CSV = "events.csv"; 
 const ENGAGEMENT_CSV = "engagement.csv";
-
-// Custom date parser with year logic
-function parseEventDate(dateStr) {
-  const [monthStr, dayStr, yearStr] = dateStr.split('/');
-  const month = parseInt(monthStr,10);
-  const day = parseInt(dayStr,10);
-  let year;
-  if (yearStr) year = parseInt(yearStr,10);
-  else year = (month >= 1 && month <= 6) ? 2026 : 2025;
-  return new Date(year, month-1, day);
-}
 
 function parseCSV(csvText) {
   const lines = csvText.trim().split("\n");
@@ -154,10 +187,12 @@ async function loadCSV(path) {
   return parseCSV(text);
 }
 
+// ------------------- MAIN -------------------
 (async function(){
   const events = await loadCSV(EVENTS_CSV);
   const engagement = await loadCSV(ENGAGEMENT_CSV);
 
+  // Compute engagement index
   const maxAttendance = Math.max(...events.map(e=>+e.Attendance));
   events.forEach(ev => {
     const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
@@ -174,126 +209,138 @@ async function loadCSV(path) {
     ev['EngagementIndex'] = (attendanceScore*0.4 + ratingScore*0.4 + wouldAttendScore*0.2)*100;
   });
 
-  // SCORECARDS
-  document.querySelector("#avg-attendance h2").innerText = (events.reduce((a,b)=>a+ +b.Attendance,0)/events.length).toFixed(1);
+  // --------- SCORECARDS ---------
+  const avgAttendance = events.reduce((a,b)=>a+ +b.Attendance,0)/events.length;
+  document.querySelector("#avg-attendance h2").innerText = avgAttendance.toFixed(1);
   document.querySelector("#avg-rating h2").innerText = (events.reduce((a,b)=>a+ +b.AvgRating,0)/events.length).toFixed(2);
   document.querySelector("#avg-ei h2").innerText = (events.reduce((a,b)=>a+ +b.EngagementIndex,0)/events.length).toFixed(2);
   document.querySelector("#total-events h2").innerText = events.length;
 
-  // CHARTS
+  // --------- CHARTS (simple) ---------
   const months = [...new Set(events.map(e=>e['Month Name']))];
   const monthlyAttendance = months.map(m=>events.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.Attendance,0));
   const monthlyEI = months.map(m=>events.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.EngagementIndex,0)/events.filter(e=>e['Month Name']===m).length);
 
   new Chart(document.getElementById('attendanceChart'), {
-    type:'bar',
-    data:{ labels:months, datasets:[{label:'Monthly Attendance', data:monthlyAttendance, backgroundColor:'#003DA5'}] },
-    options:{ responsive:true }
+    type:'bar', data:{ labels:months, datasets:[{label:'Monthly Attendance', data:monthlyAttendance, backgroundColor:'#003DA5'}] }, options:{ responsive:true }
   });
-
   new Chart(document.getElementById('eiChart'), {
-    type:'line',
-    data:{ labels:months, datasets:[{label:'Avg Engagement Index', data:monthlyEI, borderColor:'#FFB81C', backgroundColor:'#FFB81C', fill:false}] },
-    options:{ responsive:true, tension:0.3 }
+    type:'line', data:{ labels:months, datasets:[{label:'Avg Engagement Index', data:monthlyEI, borderColor:'#FFB81C', backgroundColor:'#FFB81C', fill:false}] }, options:{ responsive:true, tension:0.3 }
   });
 
+  // --------- RENDER LIBRARY ---------
   const library = document.querySelector("#event-library");
+  let activeType = "All";
 
-  function renderLibrary(eventsArray) {
-    library.innerHTML = '';
-    eventsArray.forEach(ev=>{
-      const card = document.createElement("div");
-      const eiClass = ev.EngagementIndex>80?'high-ei':ev.EngagementIndex>50?'med-ei':'low-ei';
-      card.className = `event-card ${eiClass}`;
+function renderLibrary(eventsArray) {
+  library.innerHTML = '';
+  eventsArray.forEach(ev => {
+    if (activeType !== "All" && ev['Event Type'] !== activeType) return;
 
-      card.innerHTML = `
-        <h3>${ev['Event Name']}</h3>
-        <p><b>Date:</b> ${ev.Date}</p>
-        <p><b>Type:</b> ${ev['Event Type']}</p>
-        <p><b>Attendance:</b> ${ev.Attendance}</p>
-        <p><b>Avg Rating:</b> ${ev.AvgRating.toFixed(2)}</p>
-        <p><b>% Would Attend Again:</b> ${(ev['WouldAttend%']*100).toFixed(0)}%</p>
-        <p><b>Engagement Index:</b></p>
-        <div class="ei-bar" style="background:${ev.EngagementIndex>80?'green':ev.EngagementIndex>50?'gold':'red'}"></div>
-        <div class="tooltip">Engagement Index: ${ev.EngagementIndex.toFixed(1)}</div>
-      `;
+    const eiClass = ev.EngagementIndex > 80 ? 'high-ei' : ev.EngagementIndex > 50 ? 'med-ei' : 'low-ei';
+    const card = document.createElement("div");
+    card.className = `event-card ${eiClass}`;
+    card.innerHTML = `
+      <h3>${ev['Event Name']}</h3>
+      <p><b>Date:</b> ${ev.Date}</p>
+      <p><b>Type:</b> ${ev['Event Type']}</p>
+      <p><b>Attendance:</b> ${ev.Attendance}</p>
+      <p><b>Avg Rating:</b> ${ev.AvgRating.toFixed(2)}</p>
+      <p><b>% Would Attend Again:</b> ${(ev['WouldAttend%']*100).toFixed(0)}%</p>
+      <p><b>Engagement Index:</b></p>
+      <div class="ei-bar" style="background:${ev.EngagementIndex>80?'green':ev.EngagementIndex>50?'gold':'red'}"></div>
+      <div class="tooltip">Engagement Index: ${ev.EngagementIndex.toFixed(1)}</div>
+    `;
 
-      card.addEventListener('mouseenter', () => {
-        const bar = card.querySelector('.ei-bar');
-        bar.style.width = ev.EngagementIndex + '%';
-      });
-      card.addEventListener('mouseleave', () => {
-        const bar = card.querySelector('.ei-bar');
-        bar.style.width = '0';
-      });
+    // Hover animation for bar + tooltip
+    const bar = card.querySelector('.ei-bar');
+    const tooltip = card.querySelector('.tooltip');
+    tooltip.style.visibility = 'hidden';
+    tooltip.style.opacity = 0;
+    tooltip.style.transition = 'opacity 0.2s, visibility 0.2s';
+    tooltip.style.background = 'rgba(0,0,0,0.85)';
+    tooltip.style.color = '#fff';
+    tooltip.style.padding = '4px 8px';
+    tooltip.style.borderRadius = '6px';
+    tooltip.style.position = 'absolute';
+    tooltip.style.bottom = '105%';
+    tooltip.style.left = '50%';
+    tooltip.style.transform = 'translateX(-50%)';
+    tooltip.style.whiteSpace = 'nowrap';
+    tooltip.style.fontSize = '12px';
 
-      card.onclick = () => {
-        document.getElementById('modalEventName').innerText = ev['Event Name'];
-        document.getElementById('modalDate').innerText = ev.Date;
-        document.getElementById('modalType').innerText = ev['Event Type'];
-        document.getElementById('modalAttendance').innerText = ev.Attendance;
-        document.getElementById('modalAvgRating').innerText = ev.AvgRating.toFixed(2);
-        document.getElementById('modalWouldAttend').innerText = (ev['WouldAttend%']*100).toFixed(0) + '%';
-
-        const eiBar = document.getElementById('modalEI');
-        eiBar.style.width = ev.EngagementIndex + '%';
-        eiBar.style.background = ev.EngagementIndex > 80 ? 'green' : ev.EngagementIndex > 50 ? 'gold' : 'red';
-
-        const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
-        const tbody = document.querySelector('#modalComments tbody');
-        tbody.innerHTML = '';
-        responses.forEach(r => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${r.Timestamp}</td><td>${r.Rating}</td><td>${r.Comment}</td><td>${r['Would you attend again?']}</td>`;
-          tbody.appendChild(tr);
-        });
-
-        if ($.fn.DataTable.isDataTable('#modalComments')) $('#modalComments').DataTable().destroy();
-        $('#modalComments').DataTable({ paging:true, searching:true });
-
-        document.getElementById('eventModal').style.display = 'block';
-      };
-
-      library.appendChild(card);
+    card.addEventListener('mouseenter', () => {
+      bar.style.width = ev.EngagementIndex + '%';
+      tooltip.style.visibility = 'visible';
+      tooltip.style.opacity = 1;
     });
-  }
+    card.addEventListener('mouseleave', () => {
+      bar.style.width = '0';
+      tooltip.style.visibility = 'hidden';
+      tooltip.style.opacity = 0;
+    });
+
+    // MODAL click (unchanged)
+    card.onclick = () => {
+      document.getElementById('modalEventName').innerText = ev['Event Name'];
+      document.getElementById('modalDate').innerText = ev.Date;
+      document.getElementById('modalType').innerText = ev['Event Type'];
+      document.getElementById('modalAttendance').innerText = ev.Attendance;
+      document.getElementById('modalAvgRating').innerText = ev.AvgRating.toFixed(2);
+      document.getElementById('modalWouldAttend').innerText = (ev['WouldAttend%']*100).toFixed(0) + '%';
+
+      const eiBarModal = document.getElementById('modalEI');
+      eiBarModal.style.width = ev.EngagementIndex + '%';
+      eiBarModal.style.background = ev.EngagementIndex > 80 ? 'green' : ev.EngagementIndex > 50 ? 'gold' : 'red';
+
+      const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
+      const tbody = document.querySelector('#modalComments tbody');
+      tbody.innerHTML = '';
+      responses.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.Timestamp}</td><td>${r.Rating}</td><td>${r.Comment}</td><td>${r['Would you attend again?']}</td>`;
+        tbody.appendChild(tr);
+      });
+
+      if ($.fn.DataTable.isDataTable('#modalComments')) $('#modalComments').DataTable().destroy();
+      $('#modalComments').DataTable({ paging:true, searching:true });
+
+      document.getElementById('eventModal').style.display = 'block';
+    };
+
+    library.appendChild(card);
+  });
+}
 
   renderLibrary(events);
 
-  // SORTING
-  document.getElementById('sortSelect').addEventListener('change', (e)=>{
+  // --------- TYPE FILTERS ----------
+  document.querySelectorAll('.type-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      activeType = btn.dataset.type;
+      renderLibrary(events);
+    });
+  });
+
+  // --------- SORTING ----------
+  document.getElementById('sortSelect').addEventListener('change', e=>{
     const sortBy = e.target.value;
-    const filtered = activeType === "All" ? events : events.filter(ev => ev['Event Type'] === activeType);
-    const sorted = [...filtered].sort((a,b)=>{
-      if(sortBy === 'Date') return parseEventDate(a.Date) - parseEventDate(b.Date);
-      if(sortBy === 'Event Type') return a['Event Type'].localeCompare(b['Event Type']);
-      if(sortBy === 'Attendance') return b.Attendance - a.Attendance;
-      if(sortBy === 'AvgRating') return b.AvgRating - a.AvgRating;
-      if(sortBy === 'WouldAttend%') return b['WouldAttend%'] - a['WouldAttend%'];
-      if(sortBy === 'EngagementIndex') return b.EngagementIndex - a.EngagementIndex;
+    const sorted = [...events].sort((a,b)=>{
+      if(sortBy==='Date') return new Date(a.Date)-new Date(b.Date);
+      if(sortBy==='Event Type') return a['Event Type'].localeCompare(b['Event Type']);
+      if(sortBy==='Attendance') return b.Attendance - a.Attendance;
+      if(sortBy==='AvgRating') return b.AvgRating - a.AvgRating;
+      if(sortBy==='WouldAttend%') return b['WouldAttend%'] - a['WouldAttend%'];
+      if(sortBy==='EngagementIndex') return b.EngagementIndex - a.EngagementIndex;
       return 0;
     });
     renderLibrary(sorted);
   });
 
-  // TYPE FILTER
-  let activeType = "All";
-  const typeButtons = document.querySelectorAll('.type-btn');
-  typeButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeType = btn.getAttribute('data-type');
-      typeButtons.forEach(b => b.style.background = '#003DA5');
-      btn.style.background = '#FFB81C';
-      const filtered = activeType === "All" ? events : events.filter(ev => ev['Event Type'] === activeType);
-      renderLibrary(filtered);
-    });
-  });
-
-  // CLOSE MODAL
-  document.getElementById('modalClose').onclick = () => {
-    document.getElementById('eventModal').style.display = 'none';
-  };
-
+  // --------- CLOSE MODAL ----------
+  document.getElementById('modalClose').onclick = ()=>{ document.getElementById('eventModal').style.display='none'; };
 })();
 </script>
 </body>
