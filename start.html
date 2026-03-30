@@ -130,7 +130,10 @@ h1 { color:#003DA5; margin-bottom:20px; }
   <div class="card" id="avg-rating"><h2>0</h2><p>Avg Rating</p></div>
   <div class="card" id="avg-ei"><h2>0</h2><p>Avg Engagement Index</p></div>
   <div class="card" id="avg-retention"><h2>0</h2><p>Avg Returning Rate</p></div>
-  
+  <div class="card" id="total-events">
+  <h2>0</h2>
+  <p>Total Events</p>
+</div>
 </div>
 
 <!-- Charts -->
@@ -320,7 +323,8 @@ events.forEach((ev, index) => {
   document.querySelector("#avg-rating h2").innerText = (events.reduce((a,b)=>a+ +b.AvgRating,0)/events.length).toFixed(2);
   document.querySelector("#avg-ei h2").innerText = (events.reduce((a,b)=>a+ +b.EngagementIndex,0)/events.length).toFixed(2);
   document.querySelector("#avg-retention h2").innerText = (events.reduce((a,b)=>a + b.ReturningRate,0)/events.length*100).toFixed(1) + "%";
-
+// --------- TOTAL EVENTS SCORECARD ---------
+  document.querySelector("#total-events h2").innerText = events.length;
   // --------- CHARTS (simple) --------- 
   const months = sortFblaMonths([...new Set(events.map(e=>e['Month Name']))]);
   const monthlyAttendance = months.map(m=>events.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.Attendance,0));
@@ -423,10 +427,33 @@ events.forEach((ev, index) => {
           tr.innerHTML = `<td>${r.Timestamp}</td><td>${r.Rating}</td><td>${r.Comment}</td><td>${r['Would you attend again?']}</td>`;
           tbody.appendChild(tr);
         });
+        // Completely reset table BEFORE adding new rows
+        if ($.fn.DataTable.isDataTable('#modalComments')) {
+            $('#modalComments').DataTable().clear().destroy();
+        }
 
-        if ($.fn.DataTable.isDataTable('#modalComments')) $('#modalComments').DataTable().destroy();
-        $('#modalComments').DataTable({ paging:true, searching:true });
+// Rebuild tbody fresh
+        
+        tbody.innerHTML = '';
 
+        // Add ONLY this event's responses
+        responses.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${r.Timestamp}</td>
+            <td>${r.Rating}</td>
+            <td>${r.Comment}</td>
+            <td>${r['Would you attend again?']}</td>
+        `;
+        tbody.appendChild(tr);
+        });
+
+// Reinitialize DataTable cleanly
+        $('#modalComments').DataTable({
+        paging: true,
+        searching: true,
+        destroy: true // 🔥 ensures no carryover state
+        });
         document.getElementById('eventModal').style.display = 'block';
       };
 
