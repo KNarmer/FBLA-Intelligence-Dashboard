@@ -103,8 +103,9 @@ h1 { color:#003DA5; margin-bottom:20px; }
 
 /* ----------- MODAL ----------- */
 #eventModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:999; }
-#eventModal .modal-content { background:white; border-radius:12px; max-width:600px; margin:50px auto; padding:20px; position:relative; }
+#eventModal .modal-content { background:white; border-radius:12px; max-width:90vw; max-height:90vh; margin:20px auto; padding:20px; position:relative; overflow-y:auto; }
 #modalClose { position:absolute; top:10px; right:15px; cursor:pointer; font-size:20px; }
+#modalComments_wrapper { max-width:100%; overflow-x:auto; }
 </style>
 </head>
 <body>
@@ -128,7 +129,8 @@ h1 { color:#003DA5; margin-bottom:20px; }
   <div class="card" id="avg-attendance"><h2>0</h2><p>Average Attendance</p></div>
   <div class="card" id="avg-rating"><h2>0</h2><p>Avg Rating</p></div>
   <div class="card" id="avg-ei"><h2>0</h2><p>Avg Engagement Index</p></div>
-  <div class="card" id="total-events"><h2>0</h2><p>Total Events</p></div>
+  <div class="card" id="avg-retention"><h2>0</h2><p>Avg Returning Rate</p></div>
+  
 </div>
 
 <!-- Charts -->
@@ -189,17 +191,19 @@ h1 { color:#003DA5; margin-bottom:20px; }
     <div class="ei-bar" id="modalEI"></div>
 
     <h3>Engagement Comments</h3>
-    <table id="modalComments" class="display" style="width:100%;">
-      <thead>
-        <tr>
-          <th>Timestamp</th>
-          <th>Rating</th>
-          <th>Comment</th>
-          <th>Would Attend Again</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
+    <div id="modalComments_wrapper">
+      <table id="modalComments" class="display" style="width:100%;">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Rating</th>
+            <th>Comment</th>
+            <th>Would Attend Again</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
   </div>
 </div>
 
@@ -228,31 +232,86 @@ async function loadCSV(path) {
   const events = await loadCSV(EVENTS_CSV);
   const engagement = await loadCSV(ENGAGEMENT_CSV);
 
-  // Compute engagement index
-  const maxAttendance = Math.max(...events.map(e=>+e.Attendance));
-  events.forEach(ev => {
-    const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
-    const ratings = responses.map(r => +r.Rating);
-    const avgRating = ratings.length ? ratings.reduce((a,b)=>a+b,0)/ratings.length : 0;
-    const wouldAttend = responses.filter(r=>r['Would you attend again?']?.toLowerCase() === 'yes').length;
-    const percentWouldAttend = responses.length ? (wouldAttend / responses.length) : 0;
+// Compute engagement index + retention metrics
+const maxAttendance = Math.max(...events.map(e=>+e.Attendance));
 
-    ev['AvgRating'] = avgRating;
-    ev['WouldAttend%'] = percentWouldAttend;
-    const attendanceScore = +ev.Attendance / maxAttendance;
-    const ratingScore = avgRating / 5;
-    const wouldAttendScore = percentWouldAttend;
-    ev['EngagementIndex'] = (attendanceScore*0.4 + ratingScore*0.4 + wouldAttendScore*0.2)*100;
-  });
+// SORT EVENTS BY DATE FIRST (needed for retention)
+events.sort((a,b)=> new Date(a.Date) - new Date(b.Date));
+
+events.forEach((ev, index) => {
+  const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
+
+  const ratings = responses.map(r => +r.Rating).filter(r=>!isNaN(r));
+  const avgRating = ratings.length ? ratings.reduce((a,b)=>a+b,0)/ratings.length : 0;
+
+  const wouldAttendYes = responses.filter(r => r['Would you attend again?']?.toLowerCase() === 'yes').length;
+  const percentWouldAttend = responses.length ? (wouldAttendYes / responses.length) : 0;
+
+  // NEW METRICS
+  const returningCount = responses.filter(r => r['Is this your first FBLA event?']?.toLowerCase() === 'no').length;
+  const firstTimers = responses.filter(r => r['Is this your first FBLA event?']?.toLowerCase() === 'yes');
+
+  const firstTimerYes = firstTimers.filter(r => r['Would you attend again?']?.toLowerCase() === 'yes');
+
+  ev['ReturningRate'] = responses.length ? (returningCount / responses.length) : 0;
+  ev['FirstTimeConversion'] = firstTimers.length ? (firstTimerYes.length / firstTimers.length) : 0;
+
+  // Engagement Index
+  const attendanceScore = +ev.Attendance / maxAttendance;
+  const ratingScore = avgRating / 5;
+  const wouldAttendScore = percentWouldAttend;
+
+  ev['AvgRating'] = avgRating;
+  ev['WouldAttend%'] = percentWouldAttend;
+  ev['EngagementIndex'] = (attendanceScore*0.4 + ratingScore*0.4 + wouldAttendScore*0.2)*100;
+
+  // EVENT-TO-EVENT RETENTION
+  if (index < events.length - 1) {
+    const next = events[index + 1];
+    ev['NextRetention'] = next.Attendance / ev.Attendance;
+  } else {
+    ev['NextRetention'] = 0;
+  }
+
+  // Debug logging for Walk to End Alzheimer's
+  if (ev['Event Name'] === 'Walk to End Alzheimer\'s') {
+    console.log('Walk to End Alzheimer\'s Debug:', {
+      event: ev['Event Name'],
+      attendance: ev.Attendance,
+      responses: responses.length,
+      avgRating: avgRating,
+      wouldAttendPercent: (percentWouldAttend * 100).toFixed(1),
+      returningRate: (ev['ReturningRate'] * 100).toFixed(1),
+      firstTimeConversion: (ev['FirstTimeConversion'] * 100).toFixed(1),
+      engagementIndex: ev['EngagementIndex'].toFixed(1),
+      attendanceScore: attendanceScore.toFixed(3),
+      ratingScore: ratingScore.toFixed(3),
+      wouldAttendScore: wouldAttendScore.toFixed(3),
+      matchingResponses: responses.map(r => ({
+        event: r['Event Name'],
+        rating: r.Rating,
+        comment: r.Comment,
+        wouldAttend: r['Would you attend again?'],
+        firstTime: r['Is this your first FBLA event?']
+      }))
+    });
+  }
+
+  // Additional debug for data matching issues
+  if (responses.length === 0) {
+    console.log(`No engagement responses found for: ${ev['Event Name']}`);
+    console.log('Available engagement events:', [...new Set(engagement.map(r => r['Event Name']))]);
+  }
+});
 
   // --------- SCORECARDS ---------
   const avgAttendance = events.reduce((a,b)=>a+ +b.Attendance,0)/events.length;
   document.querySelector("#avg-attendance h2").innerText = avgAttendance.toFixed(1);
   document.querySelector("#avg-rating h2").innerText = (events.reduce((a,b)=>a+ +b.AvgRating,0)/events.length).toFixed(2);
   document.querySelector("#avg-ei h2").innerText = (events.reduce((a,b)=>a+ +b.EngagementIndex,0)/events.length).toFixed(2);
-  document.querySelector("#total-events h2").innerText = events.length;
+  document.querySelector("#avg-retention h2").innerText = (events.reduce((a,b)=>a + b.ReturningRate,0)/events.length*100).toFixed(1) + "%";
 
-  // --------- CHARTS (simple) ---------
+  // --------- CHARTS (simple) --------- 
   const months = [...new Set(events.map(e=>e['Month Name']))];
   const monthlyAttendance = months.map(m=>events.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.Attendance,0));
   const monthlyEI = months.map(m=>events.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.EngagementIndex,0)/events.filter(e=>e['Month Name']===m).length);
@@ -285,6 +344,8 @@ async function loadCSV(path) {
         <p><b>Attendance:</b> ${ev.Attendance}</p>
         <p><b>Avg Rating:</b> ${ev.AvgRating.toFixed(2)}</p>
         <p><b>% Would Attend Again:</b> ${(ev['WouldAttend%']*100).toFixed(0)}%</p>
+        <p><b>Returning Rate:</b> ${(ev['ReturningRate']*100).toFixed(0)}%</p>
+        <p><b>First-Time Conversion:</b> ${(ev['FirstTimeConversion']*100).toFixed(0)}%</p>
         <p><b>Engagement Index:</b></p>
         <div class="ei-bar" style="background:${ev.EngagementIndex>80?'green':ev.EngagementIndex>50?'gold':'red'}"></div>
         <div class="tooltip">Engagement Index: ${ev.EngagementIndex.toFixed(1)}</div>
@@ -328,6 +389,21 @@ async function loadCSV(path) {
         const eiBarModal = document.getElementById('modalEI');
         eiBarModal.style.width = ev.EngagementIndex + '%';
         eiBarModal.style.background = ev.EngagementIndex > 80 ? 'green' : ev.EngagementIndex > 50 ? 'gold' : 'red';
+
+        // Remove old extra metrics to prevent duplication
+        const oldExtra = document.querySelector('#modalExtraMetrics');
+        if (oldExtra) oldExtra.remove();
+
+        // Add new retention metrics
+        const modalExtra = document.createElement('div');
+        modalExtra.id = 'modalExtraMetrics';
+        modalExtra.innerHTML = `
+          <p><b>Returning Rate:</b> ${(ev['ReturningRate']*100).toFixed(0)}%</p>
+          <p><b>First-Time Conversion:</b> ${(ev['FirstTimeConversion']*100).toFixed(0)}%</p>
+          <p><b>Next Event Retention:</b> ${(ev['NextRetention']*100).toFixed(0)}%</p>
+        `;
+
+        document.querySelector('#eventModal .modal-content').appendChild(modalExtra);
 
         const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
         const tbody = document.querySelector('#modalComments tbody');

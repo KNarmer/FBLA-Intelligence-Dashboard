@@ -111,8 +111,6 @@ a.button:hover { background:#FFB81C; color:#003DA5; }
 <div class="main-content" id="mainContent">
 <h1>FBLA Intelligence Dashboard - Help & Guide</h1>
 
-
-
 <div class="section-box">
 <h2>1. Scorecards</h2>
 <p>The top scorecards provide quick insights:</p>
@@ -120,12 +118,22 @@ a.button:hover { background:#FFB81C; color:#003DA5; }
   <li><span class="highlight">Avg Attendance:</span> The average number of attendees per event.</li>
   <li><span class="highlight">Avg Rating:</span> Average rating from all engagement responses (scale 1–5).</li>
   <li><span class="highlight">Avg Engagement Index (EI):</span> Composite metric combining attendance, ratings, and % who would attend again.</li>
-  <li><span class="highlight">Total Events:</span> Number of events loaded in the dashboard.</li>
+  <li><span class="highlight">Avg Returning Rate:</span> Average percentage of repeat attendees across all events.</li>
 </ul>
 </div>
 
 <div class="section-box">
-<h2>2. Charts</h2>
+<h2>2. Retention & Conversion Metrics</h2>
+<p>Advanced metrics to analyze member engagement and growth:</p>
+<ul>
+  <li><span class="highlight">Returning Rate:</span> Percentage of attendees who have previously attended FBLA events.</li>
+  <li><span class="highlight">First-Time Conversion:</span> Percentage of first-time attendees who would attend another event.</li>
+  <li><span class="highlight">Next Event Retention:</span> Attendance flow from one event to the next (chronological analysis).</li>
+</ul>
+</div>
+
+<div class="section-box">
+<h2>3. Charts</h2>
 <p>The dashboard includes two main charts:</p>
 <ul>
   <li><b>Monthly Attendance Chart:</b> Total attendees per month.</li>
@@ -183,6 +191,21 @@ a.button:hover { background:#FFB81C; color:#003DA5; }
 <div class="formula">
   <b>Average Attendance:</b><br>
   Avg Attendance = (Sum of all Event Attendances) ÷ (Number of Events)
+</div>
+
+<div class="formula">
+  <b>Returning Rate:</b><br>
+  Returning Rate = (Number of "No" responses to "Is this your first FBLA event?") ÷ (Total Responses) × 100
+</div>
+
+<div class="formula">
+  <b>First-Time Conversion:</b><br>
+  First-Time Conversion = (First-timers who said "Yes" to "Would you attend again?") ÷ (Total First-timers) × 100
+</div>
+
+<div class="formula">
+  <b>Next Event Retention:</b><br>
+  Next Event Retention = (Next Event Attendance) ÷ (Current Event Attendance)
 </div>
 </div>
 
