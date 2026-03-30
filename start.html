@@ -123,12 +123,7 @@ h1 { color:#003DA5; margin-bottom:20px; }
 <!-- MAIN CONTENT -->
 <div class="main-content" id="mainContent">
 <h1>FBLA Intelligence Dashboard</h1>
-<label for="yearSelect"><b>Select Year:</b> </label>
-<select id="yearSelect">
-  <option value="all">All Years</option>
-  <option value="25">2024–2025</option>
-  <option value="26" selected>2025–2026</option>
-</select>
+
 <!-- Scorecards -->
 <div class="scorecards">
   <div class="card" id="avg-attendance"><h2>0</h2><p>Average Attendance</p></div>
@@ -217,43 +212,8 @@ h1 { color:#003DA5; margin-bottom:20px; }
 
 <script>
 // ------------------- CSV & PARSING -------------------
-let selectedYear = "26";
-
-function getCSVPaths(year) {
-  if (year === "all") {
-    return {
-      events: ["events25.csv", "events26.csv"],
-      engagement: ["engagement25.csv", "engagement26.csv"]
-    };
-  } else {
-    return {
-      events: [`events${year}.csv`],
-      engagement: [`engagement${year}.csv`]
-    };
-  }
-}
-
-async function loadMultipleCSVs(paths) {
-  let combined = [];
-  for (const path of paths) {
-    const res = await fetch(path);
-    const text = await res.text();
-    const parsed = parseCSV(text);
-
-    const year = path.match(/\d+/)?.[0];
-    parsed.forEach(row => row.Year = year);
-
-    combined = combined.concat(parsed);
-  }
-  return combined;
-}
-
-async function loadData(year) {
-  const paths = getCSVPaths(year);
-  const events = await loadMultipleCSVs(paths.events);
-  const engagement = await loadMultipleCSVs(paths.engagement);
-  return { events, engagement };
-}
+const EVENTS_CSV = "events.csv"; 
+const ENGAGEMENT_CSV = "engagement.csv";
 
 // FBLA Month Ordering (starts with September)
 const fblaMonthOrder = ['Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'];
@@ -282,10 +242,12 @@ async function loadCSV(path) {
 }
 
 // ------------------- MAIN -------------------
+document.getElementById('attendanceChart').replaceWith(document.getElementById('attendanceChart').cloneNode());
+document.getElementById('eiChart').replaceWith(document.getElementById('eiChart').cloneNode());
 (async function initializeDashboard(year = "26"){
     const { events, engagement } = await loadData(year);
 // Compute engagement index + retention metrics
-    const maxAttendance = Math.max(...events.map(e=>+e.Attendance));
+const maxAttendance = Math.max(...events.map(e=>+e.Attendance));
 
 // Keep events in original CSV order (don't sort by date)
 
@@ -567,10 +529,7 @@ monthSelect.addEventListener('change', e => {
     sidebarToggle.textContent = sidebar.classList.contains('collapsed') ? '☰' : '✕';
   });
 
-  
-
 })();
-
 
 // --------- STEP 5: YEAR SWITCH LOGIC (PUT IT HERE) ---------
 document.getElementById('yearSelect').addEventListener('change', function() {
