@@ -212,6 +212,17 @@ h1 { color:#003DA5; margin-bottom:20px; }
 const EVENTS_CSV = "events.csv"; 
 const ENGAGEMENT_CSV = "engagement.csv";
 
+// FBLA Month Ordering (starts with September)
+const fblaMonthOrder = ['Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'];
+
+function getFblaMonthOrder(monthName) {
+  return fblaMonthOrder.indexOf(monthName);
+}
+
+function sortFblaMonths(months) {
+  return months.sort((a, b) => getFblaMonthOrder(a) - getFblaMonthOrder(b));
+}
+
 function parseCSV(csvText) {
   const lines = csvText.trim().split("\n");
   const headers = lines.shift().split(",");
@@ -235,8 +246,7 @@ async function loadCSV(path) {
 // Compute engagement index + retention metrics
 const maxAttendance = Math.max(...events.map(e=>+e.Attendance));
 
-// SORT EVENTS BY DATE FIRST (needed for retention)
-events.sort((a,b)=> new Date(a.Date) - new Date(b.Date));
+// Keep events in original CSV order (don't sort by date)
 
 events.forEach((ev, index) => {
   const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
@@ -312,7 +322,7 @@ events.forEach((ev, index) => {
   document.querySelector("#avg-retention h2").innerText = (events.reduce((a,b)=>a + b.ReturningRate,0)/events.length*100).toFixed(1) + "%";
 
   // --------- CHARTS (simple) --------- 
-  const months = [...new Set(events.map(e=>e['Month Name']))];
+  const months = sortFblaMonths([...new Set(events.map(e=>e['Month Name']))]);
   const monthlyAttendance = months.map(m=>events.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.Attendance,0));
   const monthlyEI = months.map(m=>events.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.EngagementIndex,0)/events.filter(e=>e['Month Name']===m).length);
 
@@ -424,6 +434,8 @@ events.forEach((ev, index) => {
     });
   }
 
+  // Set default sort to Date and render initially
+  document.getElementById('sortSelect').value = 'Date';
   renderLibrary(events);
 
   // --------- TYPE FILTERS ----------
@@ -439,7 +451,7 @@ events.forEach((ev, index) => {
   // --------- MONTH FILTER ----------
   // --------- MONTH FILTER (auto-populate) ----------
 const monthSelect = document.getElementById('monthSelect');
-const monthsSet = new Set(events.map(e => e['Month Name']));
+const monthsSet = sortFblaMonths([...new Set(events.map(e => e['Month Name']))]);
 monthsSet.forEach(m => {
   const option = document.createElement('option');
   option.value = m;
@@ -455,15 +467,24 @@ monthSelect.addEventListener('change', e => {
   // --------- SORTING ----------
   document.getElementById('sortSelect').addEventListener('change', e=>{
     const sortBy = e.target.value;
-    const sorted = [...events].sort((a,b)=>{
-      if(sortBy==='Date') return new Date(a.Date)-new Date(b.Date);
-      if(sortBy==='Event Type') return a['Event Type'].localeCompare(b['Event Type']);
-      if(sortBy==='Attendance') return b.Attendance - a.Attendance;
-      if(sortBy==='AvgRating') return b.AvgRating - a.AvgRating;
-      if(sortBy==='WouldAttend%') return b['WouldAttend%'] - a['WouldAttend%'];
-      if(sortBy==='EngagementIndex') return b.EngagementIndex - a.EngagementIndex;
-      return 0;
-    });
+    let sorted;
+    
+    if(sortBy==='Date') {
+      sorted = [...events];
+    } else if(sortBy==='Event Type') {
+      sorted = [...events].sort((a,b)=> a['Event Type'].localeCompare(b['Event Type']));
+    } else if(sortBy==='Attendance') {
+      sorted = [...events].sort((a,b)=> b.Attendance - a.Attendance);
+    } else if(sortBy==='AvgRating') {
+      sorted = [...events].sort((a,b)=> b.AvgRating - a.AvgRating);
+    } else if(sortBy==='WouldAttend%') {
+      sorted = [...events].sort((a,b)=> b['WouldAttend%'] - a['WouldAttend%']);
+    } else if(sortBy==='EngagementIndex') {
+      sorted = [...events].sort((a,b)=> b.EngagementIndex - a.EngagementIndex);
+    } else {
+      sorted = [...events];
+    }
+    
     renderLibrary(sorted);
   });
 

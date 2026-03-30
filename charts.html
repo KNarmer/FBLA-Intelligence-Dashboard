@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>FBLA Dashboard Charts</title>
+<title>FBLA Analytics Dashboard</title>
 <!-- Chart.js -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <!-- DataTables for tables -->
@@ -75,16 +75,19 @@ h1 { color:#003DA5; margin-bottom:20px; }
   margin-left:20px;
 }
 
-/* ----------- CHARTS ----------- */
-.charts-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(500px, 1fr)); gap:20px; margin-bottom:30px; }
-.chart-container { background:white; padding:20px; border-radius:12px; box-shadow:0 4px 8px rgba(0,0,0,0.1); }
-.chart-title { color:#FFB81C; font-size:1.2em; margin-bottom:15px; text-align:center; }
+/* ----------- CHART CONTAINERS ----------- */
+.charts-container { display:flex; flex-wrap:wrap; gap:20px; margin-bottom:30px; }
+.chart-box { background:white; border-radius:12px; padding:20px; flex:1; min-width:300px; box-shadow:0 4px 8px rgba(0,0,0,0.1); }
+.chart-box h3 { color:#FFB81C; margin-top:0; margin-bottom:15px; font-size:1.1em; }
 
 /* ----------- FILTERS ----------- */
-.filters { background:white; padding:15px; border-radius:12px; margin-bottom:20px; box-shadow:0 2px 6px rgba(0,0,0,0.1); }
-.filter-group { display:inline-block; margin-right:20px; }
-.filter-group label { font-weight:bold; margin-right:8px; }
-.filter-group select { padding:5px 10px; border:1px solid #ddd; border-radius:4px; }
+.filters { background:white; border-radius:12px; padding:20px; margin-bottom:20px; box-shadow:0 4px 8px rgba(0,0,0,0.1); display:flex; gap:20px; align-items:center; }
+.filter-group { display:flex; flex-direction:column; gap:5px; }
+.filter-group label { font-weight:500; color:#003DA5; }
+.filter-group select { padding:8px 12px; border-radius:8px; border:1px solid #ccc; min-width:150px; }
+
+/* ----------- DETAILED CHARTS ----------- */
+#detailedCharts { margin-top:20px; }
 </style>
 </head>
 <body>
@@ -101,54 +104,60 @@ h1 { color:#003DA5; margin-bottom:20px; }
 
 <!-- MAIN CONTENT -->
 <div class="main-content" id="mainContent">
-<h1>FBLA Intelligence Dashboard - Analytics Charts</h1>
+<h1>FBLA Analytics Dashboard</h1>
 
 <!-- FILTERS -->
 <div class="filters">
   <div class="filter-group">
-    <label for="monthFilter">Month:</label>
-    <select id="monthFilter">
-      <option value="all">All Months</option>
+    <label for="monthSelect">Filter by Month:</label>
+    <select id="monthSelect">
+      <option value="Sep">September</option>
+      <option value="All">All Months</option>
     </select>
   </div>
   <div class="filter-group">
-    <label for="typeFilter">Event Type:</label>
-    <select id="typeFilter">
-      <option value="all">All Types</option>
+    <label for="typeSelect">Filter by Type:</label>
+    <select id="typeSelect">
+      <option value="All">All Types</option>
     </select>
   </div>
 </div>
 
-<!-- CHARTS GRID -->
-<div class="charts-grid">
-  <div class="chart-container">
-    <h3 class="chart-title">Monthly Attendance Trends</h3>
-    <canvas id="attendanceTrendChart"></canvas>
+<!-- OVERVIEW CHARTS -->
+<div class="charts-container">
+  <div class="chart-box">
+    <h3>📊 Total Attendance by Month</h3>
+    <canvas id="attendanceByMonth"></canvas>
   </div>
-  
-  <div class="chart-container">
-    <h3 class="chart-title">Event Type Distribution</h3>
-    <canvas id="eventTypeChart"></canvas>
+  <div class="chart-box">
+    <h3>📈 Average Engagement Index by Month</h3>
+    <canvas id="eiByMonth"></canvas>
   </div>
-  
-  <div class="chart-container">
-    <h3 class="chart-title">Engagement Index by Event Type</h3>
-    <canvas id="engagementByTypeChart"></canvas>
+  <div class="chart-box">
+    <h3>📊 Events by Type</h3>
+    <canvas id="eventsByType"></canvas>
   </div>
-  
-  <div class="chart-container">
-    <h3 class="chart-title">Rating vs Attendance Scatter</h3>
-    <canvas id="ratingAttendanceChart"></canvas>
-  </div>
-  
-  <div class="chart-container">
-    <h3 class="chart-title">Would Attend Again Percentage</h3>
-    <canvas id="wouldAttendChart"></canvas>
-  </div>
-  
-  <div class="chart-container">
-    <h3 class="chart-title">Engagement Index Over Time</h3>
-    <canvas id="engagementTimeChart"></canvas>
+</div>
+
+<!-- DETAILED CHARTS -->
+<div id="detailedCharts" style="display:none;">
+  <div class="charts-container">
+    <div class="chart-box">
+      <h3>🔁 Returning Rate by Event</h3>
+      <canvas id="returningChart"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>🎯 First-Time Conversion by Event</h3>
+      <canvas id="conversionChart"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>🔄 Event-to-Event Retention</h3>
+      <canvas id="retentionChart"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>📈 Engagement Index by Event</h3>
+      <canvas id="engagementByEventChart"></canvas>
+    </div>
   </div>
 </div>
 
@@ -158,6 +167,17 @@ h1 { color:#003DA5; margin-bottom:20px; }
 // ------------------- CSV & PARSING -------------------
 const EVENTS_CSV = "events.csv"; 
 const ENGAGEMENT_CSV = "engagement.csv";
+
+// FBLA Month Ordering (starts with September)
+const fblaMonthOrder = ['Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'];
+
+function getFblaMonthOrder(monthName) {
+  return fblaMonthOrder.indexOf(monthName);
+}
+
+function sortFblaMonths(months) {
+  return months.sort((a, b) => getFblaMonthOrder(a) - getFblaMonthOrder(b));
+}
 
 function parseCSV(csvText) {
   const lines = csvText.trim().split("\n");
@@ -174,7 +194,301 @@ async function loadCSV(path) {
   return parseCSV(text);
 }
 
-// ------------------- SIDEBAR TOGGLE -------------------
+// ------------------- GLOBAL VARIABLES -------------------
+let activeType = "All";
+let activeMonth = "Sep";
+let events = [];
+let engagement = [];
+let charts = {};
+
+// ------------------- FILTERING LOGIC -------------------
+function getFilteredEvents() {
+  return events.filter(ev => {
+    if (activeType !== "All" && ev['Event Type'] !== activeType) return false;
+    if (activeMonth !== "All" && ev['Month Name'] !== activeMonth) return false;
+    return true;
+  });
+}
+
+// ------------------- CHART RENDERING FUNCTIONS -------------------
+function renderAttendanceByMonth(data) {
+  const months = sortFblaMonths([...new Set(data.map(e=>e['Month Name']))]);
+  const monthlyAttendance = months.map(m=>data.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.Attendance,0));
+  
+  if (charts.attendanceByMonth) charts.attendanceByMonth.destroy();
+  charts.attendanceByMonth = new Chart(document.getElementById('attendanceByMonth'), {
+    type:'bar', 
+    data:{ 
+      labels:months, 
+      datasets:[{
+        label:'Total Attendance', 
+        data:monthlyAttendance, 
+        backgroundColor:'#003DA5'
+      }] 
+    }, 
+    options:{ 
+      responsive:true,
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+}
+
+function renderEIByMonth(data) {
+  const months = sortFblaMonths([...new Set(data.map(e=>e['Month Name']))]);
+  const monthlyEI = months.map(m=>data.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.EngagementIndex,0)/data.filter(e=>e['Month Name']===m).length);
+  
+  if (charts.eiByMonth) charts.eiByMonth.destroy();
+  charts.eiByMonth = new Chart(document.getElementById('eiByMonth'), {
+    type:'line', 
+    data:{ 
+      labels:months, 
+      datasets:[{
+        label:'Avg Engagement Index', 
+        data:monthlyEI, 
+        borderColor:'#FFB81C', 
+        backgroundColor:'#FFB81C', 
+        fill:false,
+        tension:0.3
+      }] 
+    }, 
+    options:{ 
+      responsive:true,
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+}
+
+function renderEventsByType(data) {
+  const types = [...new Set(data.map(e=>e['Event Type']))];
+  const typeCounts = types.map(t=>data.filter(e=>e['Event Type']===t).length);
+  
+  if (charts.eventsByType) charts.eventsByType.destroy();
+  charts.eventsByType = new Chart(document.getElementById('eventsByType'), {
+    type:'bar', 
+    data:{ 
+      labels:types, 
+      datasets:[{
+        label:'Number of Events', 
+        data:typeCounts, 
+        backgroundColor:'#FFB81C'
+      }] 
+    }, 
+    options:{ 
+      responsive:true,
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+}
+
+function renderReturningRate(data) {
+  const eventNames = data.map(e=>e['Event Name']);
+  const returningRates = data.map(e=>(e['ReturningRate']*100).toFixed(1));
+  
+  if (charts.returningChart) charts.returningChart.destroy();
+  charts.returningChart = new Chart(document.getElementById('returningChart'), {
+    type:'bar', 
+    data:{ 
+      labels:eventNames, 
+      datasets:[{
+        label:'Returning Rate (%)', 
+        data:returningRates, 
+        backgroundColor:'#003DA5'
+      }] 
+    }, 
+    options:{ 
+      responsive:true,
+      indexAxis: 'y',
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+}
+
+function renderConversion(data) {
+  const eventNames = data.map(e=>e['Event Name']);
+  const conversionRates = data.map(e=>(e['FirstTimeConversion']*100).toFixed(1));
+  
+  if (charts.conversionChart) charts.conversionChart.destroy();
+  charts.conversionChart = new Chart(document.getElementById('conversionChart'), {
+    type:'bar', 
+    data:{ 
+      labels:eventNames, 
+      datasets:[{
+        label:'First-Time Conversion (%)', 
+        data:conversionRates, 
+        backgroundColor:'#FFB81C'
+      }] 
+    }, 
+    options:{ 
+      responsive:true,
+      indexAxis: 'y',
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+}
+
+function renderNextRetention(data) {
+  const eventNames = data.map(e=>e['Event Name']);
+  const retentionRates = data.map(e=>(e['NextRetention']*100).toFixed(1));
+  
+  if (charts.retentionChart) charts.retentionChart.destroy();
+  charts.retentionChart = new Chart(document.getElementById('retentionChart'), {
+    type:'line', 
+    data:{ 
+      labels:eventNames, 
+      datasets:[{
+        label:'Next Event Retention (%)', 
+        data:retentionRates, 
+        borderColor:'#003DA5', 
+        backgroundColor:'#003DA5', 
+        fill:false,
+        tension:0.3
+      }] 
+    }, 
+    options:{ 
+      responsive:true,
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+}
+
+function renderEngagementByEvent(data) {
+  const eventNames = data.map(e=>e['Event Name']);
+  const engagementScores = data.map(e=>e['EngagementIndex'].toFixed(1));
+  
+  if (charts.engagementByEventChart) charts.engagementByEventChart.destroy();
+  charts.engagementByEventChart = new Chart(document.getElementById('engagementByEventChart'), {
+    type:'line', 
+    data:{ 
+      labels:eventNames, 
+      datasets:[{
+        label:'Engagement Index', 
+        data:engagementScores, 
+        borderColor:'#FFB81C', 
+        backgroundColor:'#FFB81C', 
+        fill:false,
+        tension:0.3
+      }] 
+    }, 
+    options:{ 
+      responsive:true,
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+}
+
+// ------------------- MAIN RENDERING LOGIC -------------------
+function renderCharts() {
+  const filtered = getFilteredEvents();
+  const isFiltered = (activeType !== "All" || activeMonth !== "All");
+  
+  if (!isFiltered) {
+    // SHOW ONLY OVERVIEW CHARTS
+    document.getElementById("detailedCharts").style.display = "none";
+    renderAttendanceByMonth(events);
+    renderEIByMonth(events);
+    renderEventsByType(events);
+  } else {
+    // SHOW DETAILED CHARTS
+    document.getElementById("detailedCharts").style.display = "block";
+    renderReturningRate(filtered);
+    renderConversion(filtered);
+    renderNextRetention(filtered);
+    renderEngagementByEvent(filtered);
+  }
+}
+
+// ------------------- INITIALIZATION -------------------
+(async function(){
+  // Load data
+  events = await loadCSV(EVENTS_CSV);
+  engagement = await loadCSV(ENGAGEMENT_CSV);
+  
+  // Compute metrics (same logic as start.html)
+  const maxAttendance = Math.max(...events.map(e=>+e.Attendance));
+  events.sort((a,b)=> new Date(a.Date) - new Date(b.Date));
+  
+  events.forEach((ev, index) => {
+    const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
+    const ratings = responses.map(r => +r.Rating).filter(r=>!isNaN(r));
+    const avgRating = ratings.length ? ratings.reduce((a,b)=>a+b,0)/ratings.length : 0;
+    const wouldAttendYes = responses.filter(r => r['Would you attend again?']?.toLowerCase() === 'yes').length;
+    const percentWouldAttend = responses.length ? (wouldAttendYes / responses.length) : 0;
+    const returningCount = responses.filter(r => r['Is this your first FBLA event?']?.toLowerCase() === 'no').length;
+    const firstTimers = responses.filter(r => r['Is this your first FBLA event?']?.toLowerCase() === 'yes');
+    const firstTimerYes = firstTimers.filter(r => r['Would you attend again?']?.toLowerCase() === 'yes');
+    
+    ev['ReturningRate'] = responses.length ? (returningCount / responses.length) : 0;
+    ev['FirstTimeConversion'] = firstTimers.length ? (firstTimerYes.length / firstTimers.length) : 0;
+    ev['AvgRating'] = avgRating;
+    ev['WouldAttend%'] = percentWouldAttend;
+    ev['EngagementIndex'] = ((+ev.Attendance / maxAttendance)*0.4 + (avgRating / 5)*0.4 + percentWouldAttend*0.2)*100;
+    
+    if (index < events.length - 1) {
+      const next = events[index + 1];
+      ev['NextRetention'] = next.Attendance / ev.Attendance;
+    } else {
+      ev['NextRetention'] = 0;
+    }
+  });
+  
+  // Populate filter dropdowns
+  const monthSelect = document.getElementById('monthSelect');
+  const monthsSet = sortFblaMonths([...new Set(events.map(e => e['Month Name']))]);
+  
+  // Clear existing options except September and All
+  while (monthSelect.children.length > 2) {
+    monthSelect.removeChild(monthSelect.lastChild);
+  }
+  
+  // Add months after the existing September and All options
+  monthsSet.forEach(m => {
+    if (m !== 'Sep') { // Skip September since it's already the default option
+      const option = document.createElement('option');
+      option.value = m;
+      option.textContent = m;
+      monthSelect.appendChild(option);
+    }
+  });
+  
+  const typeSelect = document.getElementById('typeSelect');
+  const typesSet = new Set(events.map(e => e['Event Type']));
+  typesSet.forEach(t => {
+    const option = document.createElement('option');
+    option.value = t;
+    option.textContent = t;
+    typeSelect.appendChild(option);
+  });
+  
+  // Set up event listeners
+  monthSelect.addEventListener('change', e => {
+    activeMonth = e.target.value;
+    renderCharts();
+  });
+  
+  typeSelect.addEventListener('change', e => {
+    activeType = e.target.value;
+    renderCharts();
+  });
+  
+  // Initial render
+  renderCharts();
+})();
+
+// --------- SIDEBAR TOGGLE ----------
 const sidebar = document.getElementById('sidebar');
 const sidebarToggle = document.getElementById('sidebarToggle');
 const mainContent = document.getElementById('mainContent');
@@ -182,273 +496,8 @@ const mainContent = document.getElementById('mainContent');
 sidebarToggle.addEventListener('click', () => {
   sidebar.classList.toggle('collapsed');
   mainContent.classList.toggle('expanded');
-  
-  // Update button icon
   sidebarToggle.textContent = sidebar.classList.contains('collapsed') ? '☰' : '✕';
 });
-
-// ------------------- CHARTS -------------------
-let allEvents = [];
-let allEngagement = [];
-let attendanceChart, eventTypeChart, engagementByTypeChart, ratingAttendanceChart, wouldAttendChart, engagementTimeChart;
-
-// Initialize charts with data
-(async function(){
-  try {
-    allEvents = await loadCSV(EVENTS_CSV);
-    allEngagement = await loadCSV(ENGAGEMENT_CSV);
-
-    // Compute engagement index
-    const maxAttendance = Math.max(...allEvents.map(e=>+e.Attendance));
-    allEvents.forEach(ev => {
-      const responses = allEngagement.filter(r => r['Event Name'] === ev['Event Name']);
-      const ratings = responses.map(r => +r.Rating);
-      const avgRating = ratings.length ? ratings.reduce((a,b)=>a+b,0)/ratings.length : 0;
-      const wouldAttend = responses.filter(r=>r['Would you attend again?']?.toLowerCase() === 'yes').length;
-      const percentWouldAttend = responses.length ? (wouldAttend / responses.length) : 0;
-
-      ev['AvgRating'] = avgRating;
-      ev['WouldAttend%'] = percentWouldAttend;
-      const attendanceScore = +ev.Attendance / maxAttendance;
-      const ratingScore = avgRating / 5;
-      const wouldAttendScore = percentWouldAttend;
-      ev['EngagementIndex'] = (attendanceScore*0.4 + ratingScore*0.4 + wouldAttendScore*0.2)*100;
-    });
-
-    // Populate filters
-    populateFilters();
-    
-    // Create all charts
-    createAttendanceTrendChart();
-    createEventTypeChart();
-    createEngagementByTypeChart();
-    createRatingAttendanceChart();
-    createWouldAttendChart();
-    createEngagementTimeChart();
-
-    // Add filter event listeners
-    document.getElementById('monthFilter').addEventListener('change', updateCharts);
-    document.getElementById('typeFilter').addEventListener('change', updateCharts);
-
-  } catch (error) {
-    console.error('Error loading data:', error);
-  }
-})();
-
-function populateFilters() {
-  const months = [...new Set(allEvents.map(e=>e['Month Name']))].sort();
-  const types = [...new Set(allEvents.map(e=>e['Event Type']))].sort();
-  
-  const monthFilter = document.getElementById('monthFilter');
-  const typeFilter = document.getElementById('typeFilter');
-  
-  months.forEach(month => {
-    const option = document.createElement('option');
-    option.value = month;
-    option.textContent = month;
-    monthFilter.appendChild(option);
-  });
-  
-  types.forEach(type => {
-    const option = document.createElement('option');
-    option.value = type;
-    option.textContent = type;
-    typeFilter.appendChild(option);
-  });
-}
-
-function getFilteredEvents() {
-  const monthFilter = document.getElementById('monthFilter').value;
-  const typeFilter = document.getElementById('typeFilter').value;
-  
-  return allEvents.filter(event => {
-    const monthMatch = monthFilter === 'all' || event['Month Name'] === monthFilter;
-    const typeMatch = typeFilter === 'all' || event['Event Type'] === typeFilter;
-    return monthMatch && typeMatch;
-  });
-}
-
-function createAttendanceTrendChart() {
-  const ctx = document.getElementById('attendanceTrendChart').getContext('2d');
-  const months = [...new Set(allEvents.map(e=>e['Month Name']))].sort();
-  const monthlyData = months.map(month => 
-    allEvents.filter(e=>e['Month Name']===month).reduce((sum, e)=>sum + +e.Attendance, 0)
-  );
-  
-  attendanceChart = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: months,
-      datasets: [{
-        label: 'Total Attendance',
-        data: monthlyData,
-        borderColor: '#003DA5',
-        backgroundColor: 'rgba(0, 61, 165, 0.1)',
-        fill: true,
-        tension: 0.4
-      }]
-    },
-    options: {
-      responsive: true,
-      plugins: {
-        legend: { display: true }
-      },
-      scales: {
-        y: { beginAtZero: true }
-      }
-    }
-  });
-}
-
-function createEventTypeChart() {
-  const ctx = document.getElementById('eventTypeChart').getContext('2d');
-  const types = [...new Set(allEvents.map(e=>e['Event Type']))];
-  const typeCounts = types.map(type => allEvents.filter(e=>e['Event Type']===type).length);
-  
-  eventTypeChart = new Chart(ctx, {
-    type: 'doughnut',
-    data: {
-      labels: types,
-      datasets: [{
-        data: typeCounts,
-        backgroundColor: [
-          '#003DA5', '#FFB81C', '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4'
-        ]
-      }]
-    },
-    options: {
-      responsive: true,
-      plugins: {
-        legend: { position: 'bottom' }
-      }
-    }
-  });
-}
-
-function createEngagementByTypeChart() {
-  const ctx = document.getElementById('engagementByTypeChart').getContext('2d');
-  const types = [...new Set(allEvents.map(e=>e['Event Type']))];
-  const avgEngagement = types.map(type => {
-    const typeEvents = allEvents.filter(e=>e['Event Type']===type);
-    return typeEvents.reduce((sum, e)=>sum + e.EngagementIndex, 0) / typeEvents.length;
-  });
-  
-  engagementByTypeChart = new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels: types,
-      datasets: [{
-        label: 'Avg Engagement Index',
-        data: avgEngagement,
-        backgroundColor: '#FFB81C'
-      }]
-    },
-    options: {
-      responsive: true,
-      scales: {
-        y: { beginAtZero: true, max: 100 }
-      }
-    }
-  });
-}
-
-function createRatingAttendanceChart() {
-  const ctx = document.getElementById('ratingAttendanceChart').getContext('2d');
-  
-  ratingAttendanceChart = new Chart(ctx, {
-    type: 'scatter',
-    data: {
-      datasets: [{
-        label: 'Events',
-        data: allEvents.map(e => ({
-          x: +e.Attendance,
-          y: e.AvgRating
-        })),
-        backgroundColor: '#003DA5'
-      }]
-    },
-    options: {
-      responsive: true,
-      scales: {
-        x: {
-          title: { display: true, text: 'Attendance' },
-          beginAtZero: true
-        },
-        y: {
-          title: { display: true, text: 'Average Rating' },
-          min: 0,
-          max: 5
-        }
-      }
-    }
-  });
-}
-
-function createWouldAttendChart() {
-  const ctx = document.getElementById('wouldAttendChart').getContext('2d');
-  const events = allEvents.slice(0, 10).sort((a,b)=>b['WouldAttend%'] - a['WouldAttend%']);
-  
-  wouldAttendChart = new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels: events.map(e=>e['Event Name'].substring(0, 20) + '...'),
-      datasets: [{
-        label: '% Would Attend Again',
-        data: events.map(e=>e['WouldAttend%']*100),
-        backgroundColor: events.map(e=>e['WouldAttend%']>0.8 ? '#4ECDC4' : e['WouldAttend%']>0.6 ? '#FFB81C' : '#FF6B6B')
-      }]
-    },
-    options: {
-      responsive: true,
-      indexAxis: 'y',
-      scales: {
-        x: { 
-          beginAtZero: true,
-          max: 100,
-          ticks: {
-            callback: function(value) {
-              return value + '%';
-            }
-          }
-        }
-      }
-    }
-  });
-}
-
-function createEngagementTimeChart() {
-  const ctx = document.getElementById('engagementTimeChart').getContext('2d');
-  const sortedEvents = [...allEvents].sort((a,b)=>new Date(a.Date) - new Date(b.Date));
-  
-  engagementTimeChart = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: sortedEvents.map(e=>e.Date.substring(0, 10)),
-      datasets: [{
-        label: 'Engagement Index',
-        data: sortedEvents.map(e=>e.EngagementIndex),
-        borderColor: '#003DA5',
-        backgroundColor: 'rgba(0, 61, 165, 0.1)',
-        fill: true,
-        tension: 0.3
-      }]
-    },
-    options: {
-      responsive: true,
-      scales: {
-        y: { beginAtZero: true, max: 100 }
-      }
-    }
-  });
-}
-
-function updateCharts() {
-  const filteredEvents = getFilteredEvents();
-  
-  // Update charts with filtered data
-  // This is a simplified update - in production you'd want more sophisticated chart updating
-  console.log('Updating charts with', filteredEvents.length, 'events');
-}
 </script>
 </body>
 </html>
