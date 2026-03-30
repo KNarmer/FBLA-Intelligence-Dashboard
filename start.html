@@ -282,8 +282,6 @@ async function loadCSV(path) {
 }
 
 // ------------------- MAIN -------------------
-document.getElementById('attendanceChart').replaceWith(document.getElementById('attendanceChart').cloneNode());
-document.getElementById('eiChart').replaceWith(document.getElementById('eiChart').cloneNode());
 (async function initializeDashboard(year = "26"){
     const { events, engagement } = await loadData(year);
 // Compute engagement index + retention metrics
@@ -572,6 +570,7 @@ monthSelect.addEventListener('change', e => {
   
 
 })();
+
 
 // --------- STEP 5: YEAR SWITCH LOGIC (PUT IT HERE) ---------
 document.getElementById('yearSelect').addEventListener('change', function() {
