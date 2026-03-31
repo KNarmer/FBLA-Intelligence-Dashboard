@@ -242,10 +242,10 @@ async function loadCSV(path) {
 }
 
 // ------------------- MAIN -------------------
-document.getElementById('attendanceChart').replaceWith(document.getElementById('attendanceChart').cloneNode());
-document.getElementById('eiChart').replaceWith(document.getElementById('eiChart').cloneNode());
-(async function initializeDashboard(year = "26"){
-    const { events, engagement } = await loadData(year);
+(async function(){
+  const events = await loadCSV(EVENTS_CSV);
+  const engagement = await loadCSV(ENGAGEMENT_CSV);
+
 // Compute engagement index + retention metrics
 const maxAttendance = Math.max(...events.map(e=>+e.Attendance));
 
@@ -530,16 +530,6 @@ monthSelect.addEventListener('change', e => {
   });
 
 })();
-
-// --------- STEP 5: YEAR SWITCH LOGIC (PUT IT HERE) ---------
-document.getElementById('yearSelect').addEventListener('change', function() {
-  const selected = this.value;
-
-  // Re-run dashboard with selected year
-  initializeDashboard(selected);
-});
-
-</script>
 </script>
 </body>
 </html>
