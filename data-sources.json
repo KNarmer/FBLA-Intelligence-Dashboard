@@ -1,0 +1,31 @@
+{
+  "refreshIntervalMinutes": 5,
+  "sources": [
+    {
+      "yearKey": "2025",
+      "label": "2024-25",
+      "events": [
+        "events.csv",
+        "events25.csv",
+        "events2025.csv"
+      ],
+      "engagement": [
+        "engagement.csv",
+        "engagement25.csv",
+        "engagement2025.csv"
+      ]
+    },
+    {
+      "yearKey": "2026",
+      "label": "2025-26",
+      "events": [
+        "events26.csv",
+        "events2026.csv"
+      ],
+      "engagement": [
+        "engagement26.csv",
+        "engagement2026.csv"
+      ]
+    }
+  ]
+}

@@ -1,21 +1,17 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <title>FBLA Intelligence Dashboard</title>
-<!-- Chart.js -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<!-- DataTables for tables -->
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
 <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="dashboard-data.js"></script>
 
 <style>
-/* ----------- GENERAL STYLES ----------- */
 body { font-family: 'Roboto', sans-serif; margin:0; background:#f5f5f5; display:flex; }
 h1 { color:#003DA5; margin-bottom:20px; }
-
-/* ----------- SIDEBAR ----------- */
 .sidebar {
   width:220px;
   background:#003DA5;
@@ -28,9 +24,7 @@ h1 { color:#003DA5; margin-bottom:20px; }
   box-shadow:2px 0 10px rgba(0,0,0,0.2);
   z-index:1000;
 }
-.sidebar.collapsed {
-  transform: translateX(-220px);
-}
+.sidebar.collapsed { transform: translateX(-220px); }
 .sidebar-toggle {
   position:fixed;
   top:10px;
@@ -62,46 +56,33 @@ h1 { color:#003DA5; margin-bottom:20px; }
   background:#002080;
   border-left:4px solid #FFB81C;
 }
-
-/* ----------- MAIN CONTENT ----------- */
 .main-content {
   margin-left:240px;
   padding:20px;
   width:100%;
   transition: margin-left 0.3s ease;
 }
-.main-content.expanded {
-  margin-left:20px;
-}
-
-/* ----------- SCORECARDS ----------- */
+.main-content.expanded { margin-left:20px; }
 .scorecards { display:flex; gap:20px; margin-bottom:30px; flex-wrap:wrap; }
-.card { background:white; padding:20px; border-radius:12px; flex:1; box-shadow:0 4px 8px rgba(0,0,0,0.1); text-align:center;}
+.card { background:white; padding:20px; border-radius:12px; flex:1; box-shadow:0 4px 8px rgba(0,0,0,0.1); text-align:center; }
 .card h2 { margin:0; color:#FFB81C; }
-
-/* ----------- CHARTS ----------- */
 .charts { display:flex; gap:30px; margin-bottom:30px; flex-wrap:wrap; }
-.chart-container { background:white; padding:20px; border-radius:12px; flex:1; box-shadow:0 4px 8px rgba(0,0,0,0.1);}
-
-/* ----------- EVENT LIBRARY ----------- */
+.chart-container { background:white; padding:20px; border-radius:12px; flex:1; box-shadow:0 4px 8px rgba(0,0,0,0.1); }
 .event-library { display:flex; flex-wrap:wrap; gap:20px; }
-.event-card { 
-  background:white; padding:15px; border-radius:12px; width:250px; cursor:pointer; 
-  box-shadow:0 2px 6px rgba(0,0,0,0.1); position:relative; transition:0.3s; 
+.event-card {
+  background:white; padding:15px; border-radius:12px; width:250px; cursor:pointer;
+  box-shadow:0 2px 6px rgba(0,0,0,0.1); position:relative; transition:0.3s;
 }
 .event-card:hover { transform:scale(1.05); }
 .ei-bar { height:12px; border-radius:6px; margin-top:5px; width:0; transition: width 0.6s ease; }
-
-/* ----------- TYPE FILTER BUTTONS ----------- */
 #typeFilters { margin-bottom:20px; }
-.type-btn { margin-right:8px; margin-bottom:5px; padding:6px 12px; border:none; border-radius:8px; background:#FFB81C; color:#003DA5; cursor:pointer; font-weight:500; transition:0.2s;}
+.type-btn {
+  margin-right:8px; margin-bottom:5px; padding:6px 12px; border:none; border-radius:8px;
+  background:#FFB81C; color:#003DA5; cursor:pointer; font-weight:500; transition:0.2s;
+}
 .type-btn:hover { background:#e6a900; }
 .type-btn.active { background:#003DA5; color:#FFB81C; border:2px solid #FFB81C; }
-
-/* ----------- MONTH FILTER ----------- */
 #monthFilter { margin-bottom:20px; padding:6px 12px; border-radius:8px; border:1px solid #ccc; }
-
-/* ----------- MODAL ----------- */
 #eventModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:999; }
 #eventModal .modal-content { background:white; border-radius:12px; max-width:90vw; max-height:90vh; margin:20px auto; padding:20px; position:relative; overflow-y:auto; }
 #modalClose { position:absolute; top:10px; right:15px; cursor:pointer; font-size:20px; }
@@ -110,39 +91,37 @@ h1 { color:#003DA5; margin-bottom:20px; }
 </head>
 <body>
 
-<!-- SIDEBAR TOGGLE BUTTON -->
 <button class="sidebar-toggle" id="sidebarToggle">☰</button>
 
-<!-- SIDEBAR NAVIGATION -->
 <div class="sidebar" id="sidebar">
   <a href="start.html" class="active">Dashboard</a>
   <a href="help.html">Help</a>
   <a href="charts.html">Charts</a>
 </div>
 
-<!-- MAIN CONTENT -->
 <div class="main-content" id="mainContent">
 <h1>FBLA Intelligence Dashboard</h1>
-<!-- YEAR SELECTOR -->
 <label for="yearSelect"><b>Select Year:</b> </label>
 <select id="yearSelect">
   <option value="all">All Years</option>
-  <option value="2025">2024-25</option>
-  <option value="2026">2025-26</option>
 </select>
-<!-- Scorecards -->
+<p id="dataStatus"></p>
+
 <div class="scorecards">
   <div class="card" id="avg-attendance"><h2>0</h2><p>Average Attendance</p></div>
   <div class="card" id="avg-rating"><h2>0</h2><p>Avg Rating</p></div>
   <div class="card" id="avg-ei"><h2>0</h2><p>Avg Engagement Index</p></div>
   <div class="card" id="avg-retention"><h2>0</h2><p>Avg Returning Rate</p></div>
-  <div class="card" id="total-events">
-  <h2>0</h2>
-  <p>Total Events</p>
-</div>
+  <div class="card" id="total-events"><h2>0</h2><p>Total Events</p></div>
 </div>
 
-<!-- Charts -->
+<div class="scorecards">
+  <div class="card" id="return-intent"><h2>0%</h2><p>Return Intent</p></div>
+  <div class="card" id="first-timer-share"><h2>0%</h2><p>First-Time Share</p></div>
+  <div class="card" id="first-time-conversion"><h2>0%</h2><p>First-Time Conversion</p></div>
+  <div class="card" id="recent-participation"><h2>0%</h2><p>Recent Participation</p></div>
+</div>
+
 <div class="charts">
   <div class="chart-container">
     <canvas id="attendanceChart"></canvas>
@@ -154,39 +133,38 @@ h1 { color:#003DA5; margin-bottom:20px; }
 
 <h2>Event Engagement Library</h2>
 
-<!-- Type Filter Buttons -->
 <div id="typeFilters">
   <b>Filter by Type:</b>
-  <button class="type-btn active" data-type="All">All</button>
-  <button class="type-btn" data-type="Meeting">Meeting</button>
-  <button class="type-btn" data-type="Competition">Competition</button>
-  <button class="type-btn" data-type="Volunteer">Volunteer</button>
-  <button class="type-btn" data-type="Outreach">Outreach</button>
-  <button class="type-btn" data-type="Social">Social</button>
 </div>
 
-<!-- Month Filter -->
- <!-- Month Filter -->
 <label for="monthSelect"><b>Filter by Month:</b> </label>
 <select id="monthSelect">
   <option value="All">All</option>
 </select>
 
-
-<!-- Sort -->
 <label for="sortSelect"><b>Sort By:</b> </label>
 <select id="sortSelect">
   <option value="Date">Date</option>
   <option value="Event Type">Type</option>
   <option value="Attendance">Attendance</option>
   <option value="AvgRating">Avg Rating</option>
-  <option value="WouldAttend%">% Would Attend Again</option>
+  <option value="WouldAttendPercent">% Would Attend Again</option>
   <option value="EngagementIndex">Engagement Index</option>
 </select>
 
 <div class="event-library" id="event-library"></div>
 
-<!-- MODAL -->
+<div class="charts">
+  <div class="chart-container">
+    <h2>Retention Analytics</h2>
+    <div id="retentionSummary"></div>
+  </div>
+  <div class="chart-container">
+    <h2>Chapter Growth-Strategy Engine</h2>
+    <div id="strategyEngine"></div>
+  </div>
+</div>
+
 <div id="eventModal">
   <div class="modal-content">
     <span id="modalClose">&times;</span>
@@ -217,325 +195,342 @@ h1 { color:#003DA5; margin-bottom:20px; }
 </div>
 
 <script>
-// ------------------- CSV & PARSING -------------------
-const EVENTS_CSV = "events.csv"; 
-const ENGAGEMENT_CSV = "engagement.csv";
+const { fblaMonthOrder, loadAllData, filterEvents, summarizeSelection, buildMonthlySeries, buildRecommendations } = window.FBLADashboardData;
 
-// FBLA Month Ordering (starts with September)
-const fblaMonthOrder = ['Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'];
+let dashboardState = {
+  allEvents: [],
+  activeYear: 'all',
+  activeType: 'All',
+  activeMonth: 'All',
+  sortBy: 'Date',
+  attendanceChart: null,
+  eiChart: null
+};
 
-function getFblaMonthOrder(monthName) {
-  return fblaMonthOrder.indexOf(monthName);
+function getChartColor(index, preferred) {
+  const palette = ['#003DA5', '#FFB81C', '#0A8754', '#C0392B', '#4B3F72'];
+  return preferred || palette[index % palette.length];
 }
 
-function sortFblaMonths(months) {
-  return months.sort((a, b) => getFblaMonthOrder(a) - getFblaMonthOrder(b));
-}
-
-function parseCSV(csvText) {
-  const lines = csvText.trim().split("\n");
-  const headers = lines.shift().split(",");
-  return lines.map(line => {
-    const values = line.split(",");
-    return headers.reduce((obj, h, i) => { obj[h.trim()] = values[i].trim(); return obj; }, {});
+function populateYearOptions(years) {
+  const yearSelect = document.getElementById('yearSelect');
+  yearSelect.innerHTML = '<option value="all">All Years</option>';
+  years.forEach(year => {
+    const option = document.createElement('option');
+    option.value = year.yearKey;
+    option.textContent = year.label;
+    yearSelect.appendChild(option);
   });
+  yearSelect.value = dashboardState.activeYear;
 }
 
-async function loadCSV(path) {
-  const res = await fetch(path);
-  const text = await res.text();
-  return parseCSV(text);
-}
-
-// ------------------- MAIN -------------------
-(async function(){
-  const events = await loadCSV(EVENTS_CSV);
-  const engagement = await loadCSV(ENGAGEMENT_CSV);
-
-// Compute engagement index + retention metrics
-const maxAttendance = Math.max(...events.map(e=>+e.Attendance));
-
-// Keep events in original CSV order (don't sort by date)
-
-events.forEach((ev, index) => {
-  const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
-
-  const ratings = responses.map(r => +r.Rating).filter(r=>!isNaN(r));
-  const avgRating = ratings.length ? ratings.reduce((a,b)=>a+b,0)/ratings.length : 0;
-
-  const wouldAttendYes = responses.filter(r => r['Would you attend again?']?.toLowerCase() === 'yes').length;
-  const percentWouldAttend = responses.length ? (wouldAttendYes / responses.length) : 0;
-
-  // NEW METRICS
-  const returningCount = responses.filter(r => r['Is this your first FBLA event?']?.toLowerCase() === 'no').length;
-  const firstTimers = responses.filter(r => r['Is this your first FBLA event?']?.toLowerCase() === 'yes');
-
-  const firstTimerYes = firstTimers.filter(r => r['Would you attend again?']?.toLowerCase() === 'yes');
-
-  ev['ReturningRate'] = responses.length ? (returningCount / responses.length) : 0;
-  ev['FirstTimeConversion'] = firstTimers.length ? (firstTimerYes.length / firstTimers.length) : 0;
-
-  // Engagement Index
-  const attendanceScore = +ev.Attendance / maxAttendance;
-  const ratingScore = avgRating / 5;
-  const wouldAttendScore = percentWouldAttend;
-
-  ev['AvgRating'] = avgRating;
-  ev['WouldAttend%'] = percentWouldAttend;
-  ev['EngagementIndex'] = (attendanceScore*0.4 + ratingScore*0.4 + wouldAttendScore*0.2)*100;
-
-  // EVENT-TO-EVENT RETENTION
-  if (index < events.length - 1) {
-    const next = events[index + 1];
-    ev['NextRetention'] = next.Attendance / ev.Attendance;
-  } else {
-    ev['NextRetention'] = 0;
-  }
-
-  // Debug logging for Walk to End Alzheimer's
-  if (ev['Event Name'] === 'Walk to End Alzheimer\'s') {
-    console.log('Walk to End Alzheimer\'s Debug:', {
-      event: ev['Event Name'],
-      attendance: ev.Attendance,
-      responses: responses.length,
-      avgRating: avgRating,
-      wouldAttendPercent: (percentWouldAttend * 100).toFixed(1),
-      returningRate: (ev['ReturningRate'] * 100).toFixed(1),
-      firstTimeConversion: (ev['FirstTimeConversion'] * 100).toFixed(1),
-      engagementIndex: ev['EngagementIndex'].toFixed(1),
-      attendanceScore: attendanceScore.toFixed(3),
-      ratingScore: ratingScore.toFixed(3),
-      wouldAttendScore: wouldAttendScore.toFixed(3),
-      matchingResponses: responses.map(r => ({
-        event: r['Event Name'],
-        rating: r.Rating,
-        comment: r.Comment,
-        wouldAttend: r['Would you attend again?'],
-        firstTime: r['Is this your first FBLA event?']
-      }))
+function populateTypeButtons(events) {
+  const typeFilters = document.getElementById('typeFilters');
+  typeFilters.innerHTML = '<b>Filter by Type:</b>';
+  ['All', ...[...new Set(events.map(eventRow => eventRow['Event Type']))].sort()].forEach(type => {
+    const button = document.createElement('button');
+    button.className = `type-btn${type === dashboardState.activeType ? ' active' : ''}`;
+    button.dataset.type = type;
+    button.textContent = type;
+    button.addEventListener('click', () => {
+      document.querySelectorAll('.type-btn').forEach(item => item.classList.remove('active'));
+      button.classList.add('active');
+      dashboardState.activeType = type;
+      refreshDashboard();
     });
+    typeFilters.appendChild(button);
+  });
+}
+function populateMonthOptions(events) {
+  const monthSelect = document.getElementById('monthSelect');
+  monthSelect.innerHTML = '<option value="All">All</option>';
+  const months = window.FBLADashboardData.sortFblaMonths([...new Set(events.map(eventRow => eventRow['Month Name']))]);
+  months.forEach(month => {
+    const option = document.createElement('option');
+    option.value = month;
+    option.textContent = month;
+    monthSelect.appendChild(option);
+  });
+  monthSelect.value = dashboardState.activeMonth;
+}
+
+function renderDataStatus(sources) {
+  const status = document.getElementById('dataStatus');
+  if (!sources.length) {
+    status.textContent = 'No CSV source was loaded. Add entries in data-sources.json or publish Google Sheets CSV links there.';
+    return;
   }
 
-  // Additional debug for data matching issues
-  if (responses.length === 0) {
-    console.log(`No engagement responses found for: ${ev['Event Name']}`);
-    console.log('Available engagement events:', [...new Set(engagement.map(r => r['Event Name']))]);
+  status.textContent = sources.map(source => `${source.label}: ${source.eventCount} events from ${source.eventsPath}${source.engagementPath ? ` | feedback from ${source.engagementPath}` : ''}`).join(' | ');
+}
+
+function getVisibleEvents() {
+  return filterEvents(dashboardState.allEvents, {
+    yearKey: dashboardState.activeYear,
+    type: dashboardState.activeType,
+    month: dashboardState.activeMonth
+  });
+}
+
+function sortEvents(events) {
+  const sorted = [...events];
+  const sortBy = dashboardState.sortBy;
+
+  if (sortBy === 'Date') return sorted.sort((a, b) => a._sortDate - b._sortDate);
+  if (sortBy === 'Event Type') return sorted.sort((a, b) => a['Event Type'].localeCompare(b['Event Type']));
+  if (sortBy === 'Attendance') return sorted.sort((a, b) => b.Attendance - a.Attendance);
+  if (sortBy === 'AvgRating') return sorted.sort((a, b) => b.AvgRating - a.AvgRating);
+  if (sortBy === 'WouldAttendPercent') return sorted.sort((a, b) => b.WouldAttendPercent - a.WouldAttendPercent);
+  if (sortBy === 'EngagementIndex') return sorted.sort((a, b) => b.EngagementIndex - a.EngagementIndex);
+  return sorted;
+}
+
+function renderScorecards(events) {
+  const summary = summarizeSelection(events);
+  document.querySelector('#avg-attendance h2').innerText = summary.avgAttendance.toFixed(1);
+  document.querySelector('#avg-rating h2').innerText = summary.avgRating.toFixed(2);
+  document.querySelector('#avg-ei h2').innerText = summary.avgEngagement.toFixed(2);
+  document.querySelector('#avg-retention h2').innerText = `${(summary.avgReturningRate * 100).toFixed(1)}%`;
+  document.querySelector('#total-events h2').innerText = summary.totalEvents;
+  document.querySelector('#return-intent h2').innerText = `${(summary.avgReturnIntent * 100).toFixed(1)}%`;
+  document.querySelector('#first-timer-share h2').innerText = `${(summary.avgFirstTimerShare * 100).toFixed(1)}%`;
+  document.querySelector('#first-time-conversion h2').innerText = `${(summary.avgFirstTimeConversion * 100).toFixed(1)}%`;
+  document.querySelector('#recent-participation h2').innerText = `${(summary.avgRecentParticipation * 100).toFixed(1)}%`;
+}
+
+function renderChartsForSelection(events) {
+  const chartYear = dashboardState.activeYear === 'all' ? 'all' : dashboardState.activeYear;
+  const series = buildMonthlySeries(events, chartYear);
+
+  if (dashboardState.attendanceChart) dashboardState.attendanceChart.destroy();
+  dashboardState.attendanceChart = new Chart(document.getElementById('attendanceChart'), {
+    type: dashboardState.activeYear === 'all' ? 'line' : 'bar',
+    data: {
+      labels: fblaMonthOrder,
+      datasets: series.map((entry, index) => ({
+        label: entry.label,
+        data: entry.attendance,
+        backgroundColor: getChartColor(index, index === 0 ? '#003DA5' : undefined),
+        borderColor: getChartColor(index, index === 0 ? '#003DA5' : undefined),
+        fill: false,
+        tension: 0.3
+      }))
+    },
+    options: { responsive: true }
+  });
+
+  if (dashboardState.eiChart) dashboardState.eiChart.destroy();
+  dashboardState.eiChart = new Chart(document.getElementById('eiChart'), {
+    type: 'line',
+    data: {
+      labels: fblaMonthOrder,
+      datasets: series.map((entry, index) => ({
+        label: entry.label,
+        data: entry.engagement,
+        borderColor: getChartColor(index, index === 0 ? '#FFB81C' : undefined),
+        backgroundColor: getChartColor(index, index === 0 ? '#FFB81C' : undefined),
+        fill: false,
+        tension: 0.3
+      }))
+    },
+    options: { responsive: true }
+  });
+}
+
+function renderRetentionSummary(events) {
+  const summary = summarizeSelection(events);
+  const strongestMomentum = [...events].filter(eventRow => eventRow.MomentumRate > 0).sort((a, b) => b.MomentumRate - a.MomentumRate)[0];
+  const weakestMomentum = [...events].filter(eventRow => eventRow.MomentumRate > 0).sort((a, b) => a.MomentumRate - b.MomentumRate)[0];
+
+  document.getElementById('retentionSummary').innerHTML = `
+    <p><b>Returning Member Rate:</b> ${(summary.avgReturningRate * 100).toFixed(1)}%</p>
+    <p><b>Return Intent:</b> ${(summary.avgReturnIntent * 100).toFixed(1)}%</p>
+    <p><b>First-Time Conversion:</b> ${(summary.avgFirstTimeConversion * 100).toFixed(1)}%</p>
+    <p><b>Recent Participation:</b> ${(summary.avgRecentParticipation * 100).toFixed(1)}%</p>
+    <p><b>Attendance Momentum:</b> ${strongestMomentum ? `${strongestMomentum['Event Name']} to ${strongestMomentum.MomentumLabel} reached ${(strongestMomentum.MomentumRate * 100).toFixed(0)}% of prior attendance` : 'No sequential event data yet'}</p>
+    <p><b>Watch List:</b> ${weakestMomentum ? `${weakestMomentum['Event Name']} to ${weakestMomentum.MomentumLabel} dropped to ${(weakestMomentum.MomentumRate * 100).toFixed(0)}% of prior attendance` : 'No weak handoff detected yet'}</p>
+  `;
+}
+
+function renderStrategyEngine(events) {
+  const recommendations = buildRecommendations(events);
+  const container = document.getElementById('strategyEngine');
+  container.innerHTML = recommendations.length
+    ? recommendations.map(recommendation => `<p><b>${recommendation.title}:</b> ${recommendation.detail}</p>`).join('')
+    : '<p>Add more event and response data to unlock recommendations.</p>';
+}
+
+function openEventModal(eventRow) {
+  document.getElementById('modalEventName').innerText = eventRow['Event Name'];
+  document.getElementById('modalDate').innerText = `${eventRow.Date} (${eventRow._sourceLabel})`;
+  document.getElementById('modalType').innerText = eventRow['Event Type'];
+  document.getElementById('modalAttendance').innerText = eventRow.Attendance;
+  document.getElementById('modalAvgRating').innerText = eventRow.AvgRating.toFixed(2);
+  document.getElementById('modalWouldAttend').innerText = `${(eventRow.WouldAttendPercent * 100).toFixed(0)}%`;
+
+  const eiBarModal = document.getElementById('modalEI');
+  eiBarModal.style.width = `${eventRow.EngagementIndex}%`;
+  eiBarModal.style.background = eventRow.EngagementIndex > 80 ? 'green' : eventRow.EngagementIndex > 50 ? 'gold' : 'red';
+
+  const oldExtra = document.querySelector('#modalExtraMetrics');
+  if (oldExtra) oldExtra.remove();
+
+  const modalExtra = document.createElement('div');
+  modalExtra.id = 'modalExtraMetrics';
+  modalExtra.innerHTML = `
+    <p><b>Returning Rate:</b> ${(eventRow.ReturningRate * 100).toFixed(0)}%</p>
+    <p><b>First-Time Share:</b> ${(eventRow.FirstTimerShare * 100).toFixed(0)}%</p>
+    <p><b>First-Time Conversion:</b> ${(eventRow.FirstTimeConversion * 100).toFixed(0)}%</p>
+    <p><b>Recent Participation:</b> ${(eventRow.RecentParticipationRate * 100).toFixed(0)}%</p>
+    <p><b>Attendance Momentum:</b> ${eventRow.MomentumRate ? `${(eventRow.MomentumRate * 100).toFixed(0)}% into ${eventRow.MomentumLabel}` : 'No next event in this year yet'}</p>
+  `;
+  document.querySelector('#eventModal .modal-content').appendChild(modalExtra);
+
+  const tbody = document.querySelector('#modalComments tbody');
+  if ($.fn.DataTable.isDataTable('#modalComments')) {
+    $('#modalComments').DataTable().clear().destroy();
   }
-});
 
-  // --------- SCORECARDS ---------
-  const avgAttendance = events.reduce((a,b)=>a+ +b.Attendance,0)/events.length;
-  document.querySelector("#avg-attendance h2").innerText = avgAttendance.toFixed(1);
-  document.querySelector("#avg-rating h2").innerText = (events.reduce((a,b)=>a+ +b.AvgRating,0)/events.length).toFixed(2);
-  document.querySelector("#avg-ei h2").innerText = (events.reduce((a,b)=>a+ +b.EngagementIndex,0)/events.length).toFixed(2);
-  document.querySelector("#avg-retention h2").innerText = (events.reduce((a,b)=>a + b.ReturningRate,0)/events.length*100).toFixed(1) + "%";
-// --------- TOTAL EVENTS SCORECARD ---------
-  document.querySelector("#total-events h2").innerText = events.length;
-  // --------- CHARTS (simple) --------- 
-  const months = sortFblaMonths([...new Set(events.map(e=>e['Month Name']))]);
-  const monthlyAttendance = months.map(m=>events.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.Attendance,0));
-  const monthlyEI = months.map(m=>events.filter(e=>e['Month Name']===m).reduce((a,b)=>a+ +b.EngagementIndex,0)/events.filter(e=>e['Month Name']===m).length);
-
-  new Chart(document.getElementById('attendanceChart'), {
-    type:'bar', data:{ labels:months, datasets:[{label:'Monthly Attendance', data:monthlyAttendance, backgroundColor:'#003DA5'}] }, options:{ responsive:true }
-  });
-  new Chart(document.getElementById('eiChart'), {
-    type:'line', data:{ labels:months, datasets:[{label:'Avg Engagement Index', data:monthlyEI, borderColor:'#FFB81C', backgroundColor:'#FFB81C', fill:false}] }, options:{ responsive:true, tension:0.3 }
+  tbody.innerHTML = '';
+  eventRow._responses.forEach(response => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${response.Timestamp || ''}</td>
+      <td>${response.Rating || ''}</td>
+      <td>${response.Comment || ''}</td>
+      <td>${response['Would you attend again?'] || ''}</td>
+    `;
+    tbody.appendChild(tr);
   });
 
-  // --------- RENDER LIBRARY ---------
-  const library = document.querySelector("#event-library");
-  let activeType = "All";
-  let activeMonth = "All";
+  $('#modalComments').DataTable({
+    paging: true,
+    searching: true,
+    destroy: true
+  });
 
-  function renderLibrary(eventsArray) {
-    library.innerHTML = '';
-    eventsArray.forEach(ev => {
-      if (activeType !== "All" && ev['Event Type'] !== activeType) return;
-      if (activeMonth !== "All" && ev['Month Name'] !== activeMonth) return;
+  document.getElementById('eventModal').style.display = 'block';
+}
 
-      const eiClass = ev.EngagementIndex > 80 ? 'high-ei' : ev.EngagementIndex > 50 ? 'med-ei' : 'low-ei';
-      const card = document.createElement("div");
-      card.className = `event-card ${eiClass}`;
-      card.innerHTML = `
-        <h3>${ev['Event Name']}</h3>
-        <p><b>Date:</b> ${ev.Date}</p>
-        <p><b>Type:</b> ${ev['Event Type']}</p>
-        <p><b>Attendance:</b> ${ev.Attendance}</p>
-        <p><b>Avg Rating:</b> ${ev.AvgRating.toFixed(2)}</p>
-        <p><b>% Would Attend Again:</b> ${(ev['WouldAttend%']*100).toFixed(0)}%</p>
-        <p><b>Returning Rate:</b> ${(ev['ReturningRate']*100).toFixed(0)}%</p>
-        <p><b>First-Time Conversion:</b> ${(ev['FirstTimeConversion']*100).toFixed(0)}%</p>
-        <p><b>Engagement Index:</b></p>
-        <div class="ei-bar" style="background:${ev.EngagementIndex>80?'green':ev.EngagementIndex>50?'gold':'red'}"></div>
-        <div class="tooltip">Engagement Index: ${ev.EngagementIndex.toFixed(1)}</div>
-      `;
+function renderLibrary(events) {
+  const library = document.querySelector('#event-library');
+  library.innerHTML = '';
 
-      const bar = card.querySelector('.ei-bar');
-      const tooltip = card.querySelector('.tooltip');
+  sortEvents(events).forEach(eventRow => {
+    const eiClass = eventRow.EngagementIndex > 80 ? 'high-ei' : eventRow.EngagementIndex > 50 ? 'med-ei' : 'low-ei';
+    const card = document.createElement('div');
+    card.className = `event-card ${eiClass}`;
+    card.innerHTML = `
+      <h3>${eventRow['Event Name']}</h3>
+      <p><b>Year:</b> ${eventRow._sourceLabel}</p>
+      <p><b>Date:</b> ${eventRow.Date}</p>
+      <p><b>Type:</b> ${eventRow['Event Type']}</p>
+      <p><b>Attendance:</b> ${eventRow.Attendance}</p>
+      <p><b>Avg Rating:</b> ${eventRow.AvgRating.toFixed(2)}</p>
+      <p><b>% Would Attend Again:</b> ${(eventRow.WouldAttendPercent * 100).toFixed(0)}%</p>
+      <p><b>Returning Rate:</b> ${(eventRow.ReturningRate * 100).toFixed(0)}%</p>
+      <p><b>First-Time Conversion:</b> ${(eventRow.FirstTimeConversion * 100).toFixed(0)}%</p>
+      <p><b>Engagement Index:</b></p>
+      <div class="ei-bar" style="background:${eventRow.EngagementIndex > 80 ? 'green' : eventRow.EngagementIndex > 50 ? 'gold' : 'red'}"></div>
+      <div class="tooltip">Engagement Index: ${eventRow.EngagementIndex.toFixed(1)}</div>
+    `;
+
+    const bar = card.querySelector('.ei-bar');
+    const tooltip = card.querySelector('.tooltip');
+    tooltip.style.visibility = 'hidden';
+    tooltip.style.opacity = 0;
+    tooltip.style.transition = 'opacity 0.2s, visibility 0.2s';
+    tooltip.style.background = 'rgba(0,0,0,0.85)';
+    tooltip.style.color = '#fff';
+    tooltip.style.padding = '4px 8px';
+    tooltip.style.borderRadius = '6px';
+    tooltip.style.position = 'absolute';
+    tooltip.style.bottom = '105%';
+    tooltip.style.left = '50%';
+    tooltip.style.transform = 'translateX(-50%)';
+    tooltip.style.whiteSpace = 'nowrap';
+    tooltip.style.fontSize = '12px';
+
+    card.addEventListener('mouseenter', () => {
+      bar.style.width = `${eventRow.EngagementIndex}%`;
+      tooltip.style.visibility = 'visible';
+      tooltip.style.opacity = 1;
+    });
+
+    card.addEventListener('mouseleave', () => {
+      bar.style.width = '0';
       tooltip.style.visibility = 'hidden';
       tooltip.style.opacity = 0;
-      tooltip.style.transition = 'opacity 0.2s, visibility 0.2s';
-      tooltip.style.background = 'rgba(0,0,0,0.85)';
-      tooltip.style.color = '#fff';
-      tooltip.style.padding = '4px 8px';
-      tooltip.style.borderRadius = '6px';
-      tooltip.style.position = 'absolute';
-      tooltip.style.bottom = '105%';
-      tooltip.style.left = '50%';
-      tooltip.style.transform = 'translateX(-50%)';
-      tooltip.style.whiteSpace = 'nowrap';
-      tooltip.style.fontSize = '12px';
-
-      card.addEventListener('mouseenter', () => {
-        bar.style.width = ev.EngagementIndex + '%';
-        tooltip.style.visibility = 'visible';
-        tooltip.style.opacity = 1;
-      });
-      card.addEventListener('mouseleave', () => {
-        bar.style.width = '0';
-        tooltip.style.visibility = 'hidden';
-        tooltip.style.opacity = 0;
-      });
-
-      card.onclick = () => {
-        document.getElementById('modalEventName').innerText = ev['Event Name'];
-        document.getElementById('modalDate').innerText = ev.Date;
-        document.getElementById('modalType').innerText = ev['Event Type'];
-        document.getElementById('modalAttendance').innerText = ev.Attendance;
-        document.getElementById('modalAvgRating').innerText = ev.AvgRating.toFixed(2);
-        document.getElementById('modalWouldAttend').innerText = (ev['WouldAttend%']*100).toFixed(0) + '%';
-
-        const eiBarModal = document.getElementById('modalEI');
-        eiBarModal.style.width = ev.EngagementIndex + '%';
-        eiBarModal.style.background = ev.EngagementIndex > 80 ? 'green' : ev.EngagementIndex > 50 ? 'gold' : 'red';
-
-        // Remove old extra metrics to prevent duplication
-        const oldExtra = document.querySelector('#modalExtraMetrics');
-        if (oldExtra) oldExtra.remove();
-
-        // Add new retention metrics
-        const modalExtra = document.createElement('div');
-        modalExtra.id = 'modalExtraMetrics';
-        modalExtra.innerHTML = `
-          <p><b>Returning Rate:</b> ${(ev['ReturningRate']*100).toFixed(0)}%</p>
-          <p><b>First-Time Conversion:</b> ${(ev['FirstTimeConversion']*100).toFixed(0)}%</p>
-          <p><b>Next Event Retention:</b> ${(ev['NextRetention']*100).toFixed(0)}%</p>
-        `;
-
-        document.querySelector('#eventModal .modal-content').appendChild(modalExtra);
-
-        const responses = engagement.filter(r => r['Event Name'] === ev['Event Name']);
-        const tbody = document.querySelector('#modalComments tbody');
-        tbody.innerHTML = '';
-        responses.forEach(r => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${r.Timestamp}</td><td>${r.Rating}</td><td>${r.Comment}</td><td>${r['Would you attend again?']}</td>`;
-          tbody.appendChild(tr);
-        });
-        // Completely reset table BEFORE adding new rows
-        if ($.fn.DataTable.isDataTable('#modalComments')) {
-            $('#modalComments').DataTable().clear().destroy();
-        }
-
-// Rebuild tbody fresh
-        
-        tbody.innerHTML = '';
-
-        // Add ONLY this event's responses
-        responses.forEach(r => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td>${r.Timestamp}</td>
-            <td>${r.Rating}</td>
-            <td>${r.Comment}</td>
-            <td>${r['Would you attend again?']}</td>
-        `;
-        tbody.appendChild(tr);
-        });
-
-// Reinitialize DataTable cleanly
-        $('#modalComments').DataTable({
-        paging: true,
-        searching: true,
-        destroy: true // 🔥 ensures no carryover state
-        });
-        document.getElementById('eventModal').style.display = 'block';
-      };
-
-      library.appendChild(card);
     });
+
+    card.onclick = () => openEventModal(eventRow);
+    library.appendChild(card);
+  });
+}
+
+function refreshDashboard() {
+  const visibleEvents = getVisibleEvents();
+  renderScorecards(visibleEvents);
+  renderChartsForSelection(visibleEvents);
+  renderLibrary(visibleEvents);
+  renderRetentionSummary(visibleEvents);
+  renderStrategyEngine(visibleEvents);
+}
+
+(async function initializeDashboard() {
+  const data = await loadAllData();
+  dashboardState.allEvents = data.events;
+  populateYearOptions(data.years);
+  populateMonthOptions(data.events);
+  populateTypeButtons(data.events);
+  renderDataStatus(data.sources);
+  refreshDashboard();
+
+  document.getElementById('yearSelect').addEventListener('change', event => {
+    dashboardState.activeYear = event.target.value;
+    refreshDashboard();
+  });
+
+  document.getElementById('monthSelect').addEventListener('change', event => {
+    dashboardState.activeMonth = event.target.value;
+    refreshDashboard();
+  });
+
+  document.getElementById('sortSelect').addEventListener('change', event => {
+    dashboardState.sortBy = event.target.value;
+    renderLibrary(getVisibleEvents());
+  });
+
+  if (data.refreshIntervalMs > 0) {
+    window.setInterval(async () => {
+      const refreshed = await loadAllData();
+      dashboardState.allEvents = refreshed.events;
+      populateYearOptions(refreshed.years);
+      populateMonthOptions(refreshed.events);
+      populateTypeButtons(refreshed.events);
+      renderDataStatus(refreshed.sources);
+      refreshDashboard();
+    }, data.refreshIntervalMs);
   }
-
-  // Set default sort to Date and render initially
-  document.getElementById('sortSelect').value = 'Date';
-  renderLibrary(events);
-
-  // --------- TYPE FILTERS ----------
-  document.querySelectorAll('.type-btn').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('active'));
-      btn.classList.add('active');
-      activeType = btn.dataset.type;
-      renderLibrary(events);
-    });
-  });
-
-  // --------- MONTH FILTER ----------
-  // --------- MONTH FILTER (auto-populate) ----------
-const monthSelect = document.getElementById('monthSelect');
-const monthsSet = sortFblaMonths([...new Set(events.map(e => e['Month Name']))]);
-monthsSet.forEach(m => {
-  const option = document.createElement('option');
-  option.value = m;
-  option.textContent = m;
-  monthSelect.appendChild(option);
-});
-
-monthSelect.addEventListener('change', e => {
-  activeMonth = e.target.value;
-  renderLibrary(events);
-});
-
-  // --------- SORTING ----------
-  document.getElementById('sortSelect').addEventListener('change', e=>{
-    const sortBy = e.target.value;
-    let sorted;
-    
-    if(sortBy==='Date') {
-      sorted = [...events];
-    } else if(sortBy==='Event Type') {
-      sorted = [...events].sort((a,b)=> a['Event Type'].localeCompare(b['Event Type']));
-    } else if(sortBy==='Attendance') {
-      sorted = [...events].sort((a,b)=> b.Attendance - a.Attendance);
-    } else if(sortBy==='AvgRating') {
-      sorted = [...events].sort((a,b)=> b.AvgRating - a.AvgRating);
-    } else if(sortBy==='WouldAttend%') {
-      sorted = [...events].sort((a,b)=> b['WouldAttend%'] - a['WouldAttend%']);
-    } else if(sortBy==='EngagementIndex') {
-      sorted = [...events].sort((a,b)=> b.EngagementIndex - a.EngagementIndex);
-    } else {
-      sorted = [...events];
-    }
-    
-    renderLibrary(sorted);
-  });
-
-  // --------- CLOSE MODAL ----------
-  document.getElementById('modalClose').onclick = ()=>{ document.getElementById('eventModal').style.display='none'; };
-  
-  // --------- SIDEBAR TOGGLE ----------
-  const sidebar = document.getElementById('sidebar');
-  const sidebarToggle = document.getElementById('sidebarToggle');
-  const mainContent = document.getElementById('mainContent');
-
-  sidebarToggle.addEventListener('click', () => {
-    sidebar.classList.toggle('collapsed');
-    mainContent.classList.toggle('expanded');
-    sidebarToggle.textContent = sidebar.classList.contains('collapsed') ? '☰' : '✕';
-  });
-
 })();
+
+document.getElementById('modalClose').onclick = () => {
+  document.getElementById('eventModal').style.display = 'none';
+};
+
+const sidebar = document.getElementById('sidebar');
+const sidebarToggle = document.getElementById('sidebarToggle');
+const mainContent = document.getElementById('mainContent');
+
+sidebarToggle.addEventListener('click', () => {
+  sidebar.classList.toggle('collapsed');
+  mainContent.classList.toggle('expanded');
+  sidebarToggle.textContent = sidebar.classList.contains('collapsed') ? '☰' : '✕';
+});
 </script>
 </body>
 </html>
+
+
+
+
