@@ -1,7 +1,17 @@
-window.FBLADashboardData = (() => {
-  const fblaMonthOrder = ['Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'];
-  const defaultConfig = {
+﻿window.FBLADashboardData = (() => {
+  const FBLA_MONTH_ORDER = ['Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'];
+  const CALENDAR_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const TIME_BUCKETS = ['Morning', 'Lunch', 'Afternoon', 'Evening', 'Unknown'];
+
+  const DEFAULT_CONFIG = {
     refreshIntervalMinutes: 5,
+    goals: {
+      averageAttendance: 120,
+      averageQualityScore: 78,
+      averageRetentionScore: 72,
+      totalEvents: 18
+    },
     sources: [
       {
         yearKey: '2025',
@@ -13,17 +23,47 @@ window.FBLADashboardData = (() => {
         yearKey: '2026',
         label: '2025-26',
         events: ['events26.csv', 'events2026.csv'],
-        engagement: ['engagement26.csv', 'engagement2026.csv', 'engagement.csv']
+        engagement: ['engagement26.csv', 'engagement2026.csv']
       }
     ]
   };
 
-  function getFblaMonthOrder(monthName) {
-    return fblaMonthOrder.indexOf(monthName);
+  function sortFblaMonths(months) {
+    return [...months].sort((a, b) => FBLA_MONTH_ORDER.indexOf(a) - FBLA_MONTH_ORDER.indexOf(b));
   }
 
-  function sortFblaMonths(months) {
-    return [...months].sort((a, b) => getFblaMonthOrder(a) - getFblaMonthOrder(b));
+  function schoolYearLabelFromKey(yearKey) {
+    const endYear = Number(yearKey);
+    if (Number.isNaN(endYear)) return String(yearKey);
+    return `${endYear - 1}-${String(endYear).slice(-2)}`;
+  }
+
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function average(values) {
+    if (!values.length) return 0;
+    return values.reduce((sum, value) => sum + value, 0) / values.length;
+  }
+
+  function median(values) {
+    if (!values.length) return 0;
+    const sorted = [...values].sort((a, b) => a - b);
+    const midpoint = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 0 ? (sorted[midpoint - 1] + sorted[midpoint]) / 2 : sorted[midpoint];
+  }
+
+  function standardDeviation(values) {
+    if (values.length < 2) return 0;
+    const mean = average(values);
+    const variance = average(values.map(value => (value - mean) ** 2));
+    return Math.sqrt(variance);
+  }
+
+  function growthRate(current, previous) {
+    if (!previous) return 0;
+    return (current - previous) / previous;
   }
 
   function parseCSV(csvText) {
@@ -47,13 +87,9 @@ window.FBLADashboardData = (() => {
         row.push(current);
         current = '';
       } else if ((char === '\n' || char === '\r') && !inQuotes) {
-        if (char === '\r' && nextChar === '\n') {
-          i += 1;
-        }
+        if (char === '\r' && nextChar === '\n') i += 1;
         row.push(current);
-        if (row.some(cell => cell !== '')) {
-          rows.push(row);
-        }
+        if (row.some(cell => cell !== '')) rows.push(row);
         row = [];
         current = '';
       } else {
@@ -61,38 +97,29 @@ window.FBLADashboardData = (() => {
       }
     }
 
-    if (current.length > 0 || row.length > 0) {
+    if (current.length || row.length) {
       row.push(current);
-      if (row.some(cell => cell !== '')) {
-        rows.push(row);
-      }
+      if (row.some(cell => cell !== '')) rows.push(row);
     }
 
-    if (!rows.length) {
-      return [];
-    }
-
+    if (!rows.length) return [];
     const headers = rows.shift().map(header => header.trim());
-    return rows.map(values => headers.reduce((obj, header, index) => {
-      obj[header] = (values[index] || '').trim();
-      return obj;
+    return rows.map(values => headers.reduce((record, header, index) => {
+      record[header] = (values[index] || '').trim();
+      return record;
     }, {}));
   }
 
   async function fetchText(path) {
     const response = await fetch(path, { cache: 'no-store' });
-    if (!response.ok) {
-      throw new Error(`Failed to load ${path}: ${response.status}`);
-    }
+    if (!response.ok) throw new Error(`Failed to load ${path}: ${response.status}`);
     return response.text();
   }
 
   async function fetchJsonIfPresent(path) {
     try {
       const response = await fetch(path, { cache: 'no-store' });
-      if (!response.ok) {
-        return null;
-      }
+      if (!response.ok) return null;
       return response.json();
     } catch (error) {
       return null;
@@ -100,94 +127,50 @@ window.FBLADashboardData = (() => {
   }
 
   async function loadFirstAvailable(paths) {
-    const attempts = Array.isArray(paths) ? paths : [paths];
-
-    for (const path of attempts) {
-      if (!path) {
-        continue;
-      }
-
+    const candidates = Array.isArray(paths) ? paths : [paths];
+    for (const path of candidates) {
+      if (!path) continue;
       try {
         const text = await fetchText(path);
         return { path, rows: parseCSV(text) };
       } catch (error) {
-        // Try the next candidate path.
       }
     }
-
     return null;
-  }
-
-  function schoolYearLabelFromKey(yearKey) {
-    const endYear = Number(yearKey);
-    if (Number.isNaN(endYear)) {
-      return String(yearKey);
-    }
-    const startYear = endYear - 1;
-    return `${startYear}-${String(endYear).slice(-2)}`;
   }
 
   function parseMonthNumber(value) {
-    const monthNumber = Number(value);
-    if (!Number.isNaN(monthNumber) && monthNumber >= 1 && monthNumber <= 12) {
-      return monthNumber;
-    }
-    return null;
+    const numeric = Number(value);
+    return Number.isNaN(numeric) || numeric < 1 || numeric > 12 ? null : numeric;
   }
 
-  function parseSchoolYearEnd(eventRow, fallbackYearKey) {
-    const explicitYear = Number(
-      eventRow['School Year End']
-      || eventRow['Year']
-      || eventRow['Year End']
-      || fallbackYearKey
-    );
-
-    if (!Number.isNaN(explicitYear)) {
-      return explicitYear;
-    }
-
-    const monthNumber = parseMonthNumber(eventRow.Month);
-    if (monthNumber === null) {
-      return Number(fallbackYearKey) || new Date().getFullYear();
-    }
-
-    const currentYear = new Date().getFullYear();
-    return monthNumber >= 9 ? currentYear + 1 : currentYear;
+  function parseSchoolYearEnd(record, fallbackYearKey) {
+    const explicit = Number(record['School Year End'] || record['Year End'] || record.Year || fallbackYearKey);
+    if (!Number.isNaN(explicit)) return explicit;
+    const monthNumber = parseMonthNumber(record.Month);
+    if (monthNumber === null) return Number(fallbackYearKey) || new Date().getFullYear();
+    return monthNumber >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear();
   }
 
   function inferCalendarYear(monthNumber, schoolYearEnd) {
-    if (!monthNumber || !schoolYearEnd) {
-      return null;
-    }
+    if (!monthNumber || !schoolYearEnd) return null;
     return monthNumber >= 9 ? schoolYearEnd - 1 : schoolYearEnd;
   }
 
-  function parseEventDate(eventRow, schoolYearEnd) {
-    const rawDate = (eventRow.Date || '').trim();
-    if (!rawDate) {
-      return null;
+  function parseEventDate(record, schoolYearEnd) {
+    const raw = String(record.Date || '').trim();
+    if (!raw) return null;
+    const mmddMatch = raw.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+    if (mmddMatch) {
+      const month = Number(mmddMatch[1]);
+      const day = Number(mmddMatch[2]);
+      let year = mmddMatch[3] ? Number(mmddMatch[3]) : inferCalendarYear(month, schoolYearEnd);
+      if (year && year < 100) year += 2000;
+      if (!year) return null;
+      return new Date(year, month - 1, day);
     }
-
-    const monthDayMatch = rawDate.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
-    if (!monthDayMatch) {
-      const parsed = new Date(rawDate);
-      return Number.isNaN(parsed.getTime()) ? null : parsed;
-    }
-
-    const month = Number(monthDayMatch[1]);
-    const day = Number(monthDayMatch[2]);
-    let year = monthDayMatch[3] ? Number(monthDayMatch[3]) : inferCalendarYear(month, schoolYearEnd);
-
-    if (year !== null && year < 100) {
-      year += 2000;
-    }
-
-    if (!year) {
-      return null;
-    }
-
-    return new Date(year, month - 1, day);
+    const parsed = new Date(raw);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
 
   function normalizeYesNo(value) {
@@ -199,329 +182,696 @@ window.FBLADashboardData = (() => {
   }
 
   function toNumber(value) {
-    const parsed = Number(value);
-    return Number.isNaN(parsed) ? 0 : parsed;
+    const numeric = Number(value);
+    return Number.isNaN(numeric) ? 0 : numeric;
   }
 
-  function normalizeEvent(eventRow, source) {
-    const schoolYearEnd = parseSchoolYearEnd(eventRow, source.yearKey);
-    const parsedDate = parseEventDate(eventRow, schoolYearEnd);
-    const monthNumber = parseMonthNumber(eventRow.Month) || (parsedDate ? parsedDate.getMonth() + 1 : null);
+  function deriveTimeBucket(rawTime) {
+    const value = String(rawTime || '').trim();
+    if (!value) return 'Unknown';
+    const lower = value.toLowerCase();
+    if (lower.includes('am')) return 'Morning';
+    if (lower.includes('pm')) {
+      const hourMatch = lower.match(/(\d{1,2})/);
+      if (!hourMatch) return 'Afternoon';
+      const hour = Number(hourMatch[1]);
+      if (hour <= 11) return 'Morning';
+      if (hour <= 2) return 'Lunch';
+      if (hour <= 5) return 'Afternoon';
+      return 'Evening';
+    }
+    const numericMatch = lower.match(/(\d{1,2})(?::(\d{2}))?/);
+    if (!numericMatch) return 'Unknown';
+    const hour = Number(numericMatch[1]);
+    if (hour < 11) return 'Morning';
+    if (hour < 14) return 'Lunch';
+    if (hour < 18) return 'Afternoon';
+    return 'Evening';
+  }
+
+  function seasonFromMonth(monthName) {
+    if (['Sep', 'Oct', 'Nov'].includes(monthName)) return 'Fall';
+    if (['Dec', 'Jan', 'Feb'].includes(monthName)) return 'Winter';
+    if (['Mar', 'Apr', 'May'].includes(monthName)) return 'Spring';
+    return 'Summer';
+  }
+
+  function normalizeEvent(record, source) {
+    const schoolYearEnd = parseSchoolYearEnd(record, source.yearKey);
+    const date = parseEventDate(record, schoolYearEnd);
+    const monthNumber = parseMonthNumber(record.Month) || (date ? date.getMonth() + 1 : null);
+    const monthName = record['Month Name'] || (monthNumber ? CALENDAR_MONTH_NAMES[monthNumber - 1] : '');
+    const weekday = date ? WEEKDAY_NAMES[date.getDay()] : 'Unknown';
+    const rawTime = record['Start Time'] || record.Time || record['Event Time'] || '';
 
     return {
-      ...eventRow,
-      Attendance: toNumber(eventRow.Attendance),
+      ...record,
+      Attendance: toNumber(record.Attendance),
       Month: monthNumber,
-      'Month Name': eventRow['Month Name'] || (monthNumber ? fblaMonthOrder[(monthNumber + 3) % 12] : ''),
-      _sourceYearKey: source.yearKey,
+      'Month Name': monthName,
+      SchoolYearEnd: schoolYearEnd,
+      _sourceYearKey: String(source.yearKey),
       _sourceLabel: source.label,
+      _date: date,
+      _sortDate: date ? date.getTime() : Number.MAX_SAFE_INTEGER,
+      _weekday: weekday,
+      _timeBucket: deriveTimeBucket(rawTime),
+      _season: seasonFromMonth(monthName),
       _sourceEventsPath: source._eventsPath,
-      _sourceEngagementPath: source._engagementPath,
-      _date: parsedDate,
-      _sortDate: parsedDate ? parsedDate.getTime() : Number.MAX_SAFE_INTEGER
+      _sourceEngagementPath: source._engagementPath
     };
   }
 
-  function parseTimestampDate(value) {
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
-  }
-
-  function normalizeEngagement(row, source) {
-    const parsedTimestamp = parseTimestampDate(row.Timestamp);
+  function normalizeEngagement(record, source) {
+    const timestamp = new Date(record.Timestamp || '');
     return {
-      ...row,
-      _sourceYearKey: source.yearKey,
-      _sourceLabel: source.label,
-      _timestamp: parsedTimestamp
+      ...record,
+      _timestamp: Number.isNaN(timestamp.getTime()) ? null : timestamp,
+      _timestampMs: Number.isNaN(timestamp.getTime()) ? null : timestamp.getTime(),
+      _sourceYearKey: String(source.yearKey),
+      _sourceLabel: source.label
     };
   }
 
-  function eventMatchesResponse(eventRow, responseRow) {
-    const sameName = (responseRow['Event Name'] || '').trim() === (eventRow['Event Name'] || '').trim();
-    if (!sameName) {
-      return false;
+  function eventMatchesResponse(eventRecord, responseRecord) {
+    const sameName = String(responseRecord['Event Name'] || '').trim() === String(eventRecord['Event Name'] || '').trim();
+    if (!sameName) return false;
+    const responseYear = String(responseRecord['School Year End'] || responseRecord.Year || responseRecord._sourceYearKey || '');
+    return responseYear ? responseYear === String(eventRecord._sourceYearKey) : responseRecord._sourceYearKey === eventRecord._sourceYearKey;
+  }
+
+  function buildResponseMap(events, engagementRows) {
+    const responseMap = new Map(events.map(eventRecord => [eventRecord, []]));
+    const groupedEvents = events.reduce((collection, eventRecord) => {
+      const key = `${eventRecord._sourceYearKey}|||${String(eventRecord['Event Name'] || '').trim()}`;
+      if (!collection[key]) collection[key] = [];
+      collection[key].push(eventRecord);
+      return collection;
+    }, {});
+
+    Object.values(groupedEvents).forEach(group => group.sort((a, b) => a._sortDate - b._sortDate));
+
+    engagementRows.forEach(responseRecord => {
+      const key = `${responseRecord._sourceYearKey}|||${String(responseRecord['Event Name'] || '').trim()}`;
+      const candidates = groupedEvents[key] || [];
+      if (!candidates.length) return;
+
+      let selected = candidates[0];
+      if (candidates.length > 1 && responseRecord._timestampMs) {
+        selected = [...candidates].sort((a, b) => {
+          const distanceA = Math.abs((a._sortDate || responseRecord._timestampMs) - responseRecord._timestampMs);
+          const distanceB = Math.abs((b._sortDate || responseRecord._timestampMs) - responseRecord._timestampMs);
+          return distanceA - distanceB;
+        })[0];
+      }
+
+      if (responseMap.has(selected)) {
+        responseMap.get(selected).push(responseRecord);
+      }
+    });
+
+    return responseMap;
+  }
+
+  function classifyCommentThemes(comment) {
+    const text = String(comment || '').toLowerCase();
+    if (!text.trim()) return [];
+
+    const themeRules = [
+      { theme: 'Belonging', keywords: ['friend', 'friends', 'social', 'people', 'community', 'together', 'welcome'] },
+      { theme: 'Energy', keywords: ['fun', 'exciting', 'enjoy', 'awesome', 'great', 'loved', 'amazing'] },
+      { theme: 'Timing', keywords: ['early', 'late', 'time', 'timing', 'schedule', 'long', 'short'] },
+      { theme: 'Logistics', keywords: ['hot', 'cold', 'line', 'location', 'room', 'parking', 'crowded', 'organized'] },
+      { theme: 'Communication', keywords: ['announcement', 'remind', 'told', 'hear about', 'communication', 'message', 'email'] },
+      { theme: 'Leadership', keywords: ['leader', 'officer', 'organized', 'helpful', 'supportive'] },
+      { theme: 'Competition', keywords: ['competition', 'competitive', 'state', 'area', 'leadership conference'] },
+      { theme: 'Service', keywords: ['volunteer', 'service', 'helping', 'community', 'charity'] }
+    ];
+
+    return themeRules.filter(rule => rule.keywords.some(keyword => text.includes(keyword))).map(rule => rule.theme);
+  }
+
+  function summarizeThemeCounts(themeCounts) {
+    return Object.entries(themeCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([theme, count]) => `${theme} (${count})`);
+  }
+
+  function confidenceLabel(level) {
+    if (level >= 0.72) return 'High';
+    if (level >= 0.46) return 'Medium';
+    return 'Low';
+  }
+
+  function buildPredictionContext(allEvents, targetEvent, options = {}) {
+    const comparisonPool = allEvents.filter(eventRecord => {
+      if (options.excludeEvent && eventRecord === options.excludeEvent) return false;
+      if (targetEvent && options.onlyHistorical && targetEvent._date && eventRecord._date && eventRecord._date >= targetEvent._date) return false;
+      return true;
+    });
+
+    const overallAverage = average(comparisonPool.map(eventRecord => eventRecord.Attendance)) || targetEvent?.Attendance || 0;
+    const components = [];
+
+    function addComponent(label, eventsSubset, baseWeight) {
+      if (!eventsSubset.length) return;
+      const value = average(eventsSubset.map(eventRecord => eventRecord.Attendance));
+      const stability = 1 - clamp(standardDeviation(eventsSubset.map(eventRecord => eventRecord.Attendance)) / Math.max(value, 1), 0, 1);
+      const weight = baseWeight * clamp(eventsSubset.length / 4, 0.35, 1) * (0.6 + stability * 0.4);
+      components.push({ label, weight, value, sampleSize: eventsSubset.length });
     }
 
-    const responseYear = String(responseRow['School Year End'] || responseRow['Year'] || responseRow._sourceYearKey || '');
-    if (responseYear) {
-      return responseYear === String(eventRow._sourceYearKey);
+    addComponent('Similar event type', comparisonPool.filter(eventRecord => eventRecord['Event Type'] === targetEvent['Event Type']), 0.42);
+    addComponent('Same FBLA month', comparisonPool.filter(eventRecord => eventRecord['Month Name'] === targetEvent['Month Name']), 0.24);
+    addComponent('Same season', comparisonPool.filter(eventRecord => eventRecord._season === targetEvent._season), 0.14);
+    addComponent('Same weekday', comparisonPool.filter(eventRecord => eventRecord._weekday === targetEvent._weekday), 0.12);
+    addComponent('Same time bucket', comparisonPool.filter(eventRecord => eventRecord._timeBucket === targetEvent._timeBucket && eventRecord._timeBucket !== 'Unknown'), 0.08);
+
+    const sameYear = comparisonPool.filter(eventRecord => eventRecord._sourceYearKey === targetEvent._sourceYearKey).sort((a, b) => a._sortDate - b._sortDate);
+    addComponent('Recent chapter momentum', sameYear.slice(-3), 0.22);
+
+    const totalWeight = components.reduce((sum, component) => sum + component.weight, 0) || 1;
+    const weightedPrediction = components.reduce((sum, component) => sum + (component.value * component.weight), 0) / totalWeight;
+    const prediction = components.length ? weightedPrediction : overallAverage;
+    const spread = standardDeviation(components.map(component => component.value)) || prediction * 0.18;
+    const uncertainty = Math.max(spread, prediction * (components.length < 2 ? 0.22 : 0.12));
+    const confidence = clamp((totalWeight / 1.1) * (1 - clamp(spread / Math.max(prediction, 1), 0, 0.75)), 0.18, 0.94);
+    const sortedComponents = [...components].sort((a, b) => b.weight - a.weight);
+
+    return {
+      prediction,
+      low: Math.max(0, prediction - uncertainty),
+      high: prediction + uncertainty,
+      confidence,
+      confidenceLabel: confidenceLabel(confidence),
+      explanation: sortedComponents.slice(0, 3).map(component => `${component.label} is averaging ${component.value.toFixed(0)} attendees (${component.sampleSize} comparable events).`),
+      strongestDriver: sortedComponents[0]?.label || 'Overall chapter average'
+    };
+  }
+
+  function buildScenarioPrediction(allEvents, scenario) {
+    const pseudoEvent = {
+      'Event Type': scenario.eventType,
+      'Month Name': scenario.monthName,
+      _season: seasonFromMonth(scenario.monthName),
+      _weekday: scenario.weekday,
+      _timeBucket: scenario.timeBucket || 'Unknown',
+      _sourceYearKey: scenario.yearKey || 'all'
+    };
+
+    const context = buildPredictionContext(allEvents, pseudoEvent, { onlyHistorical: false });
+    const promotionBias = scenario.promotionStrength === 'Strong' ? 1.08 : scenario.promotionStrength === 'Light' ? 0.93 : 1;
+
+    return {
+      ...context,
+      prediction: context.prediction * promotionBias,
+      low: context.low * promotionBias,
+      high: context.high * promotionBias,
+      explanation: [
+        ...context.explanation,
+        scenario.promotionStrength === 'Strong'
+          ? 'Strong promotion gives the forecast a modest lift.'
+          : scenario.promotionStrength === 'Light'
+            ? 'Light promotion slightly lowers the forecast.'
+            : 'Standard promotion keeps the base forecast unchanged.'
+      ]
+    };
+  }
+
+  function normalizeFeatureValues(events, picker) {
+    const values = events.map(picker);
+    const min = Math.min(...values, 0);
+    const max = Math.max(...values, 1);
+    return events.map(eventRecord => max === min ? 0.5 : (picker(eventRecord) - min) / (max - min));
+  }
+
+  function clusterLabel(centroid) {
+    if (centroid.attendance >= 0.7 && centroid.engagement >= 0.65) return 'Flagship Growth Events';
+    if (centroid.retention >= 0.62 && centroid.conversion >= 0.5) return 'Retention Builders';
+    return 'At-Risk / Experimental Events';
+  }
+
+  function buildEventClusters(events) {
+    if (events.length < 3) {
+      return events.map(eventRecord => ({ ...eventRecord, ClusterLabel: 'General Performance Cluster' }));
     }
 
-    return responseRow._sourceYearKey === eventRow._sourceYearKey;
+    const attendanceNorm = normalizeFeatureValues(events, eventRecord => eventRecord.Attendance);
+    const qualityNorm = normalizeFeatureValues(events, eventRecord => eventRecord.QualityScore);
+    const retentionNorm = normalizeFeatureValues(events, eventRecord => eventRecord.RetentionScore);
+    const conversionNorm = normalizeFeatureValues(events, eventRecord => eventRecord.FirstTimeConversion);
+
+    const vectors = events.map((eventRecord, index) => ({
+      eventRecord,
+      values: [attendanceNorm[index], qualityNorm[index], retentionNorm[index], conversionNorm[index]]
+    }));
+
+    let centroids = [vectors[0].values, vectors[Math.floor(vectors.length / 2)].values, vectors[vectors.length - 1].values];
+
+    for (let iteration = 0; iteration < 8; iteration += 1) {
+      const groups = centroids.map(() => []);
+      vectors.forEach(vector => {
+        let bestIndex = 0;
+        let bestDistance = Number.MAX_SAFE_INTEGER;
+        centroids.forEach((centroid, index) => {
+          const distance = Math.sqrt(centroid.reduce((sum, value, centroidIndex) => sum + ((value - vector.values[centroidIndex]) ** 2), 0));
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            bestIndex = index;
+          }
+        });
+        groups[bestIndex].push(vector);
+      });
+
+      centroids = groups.map((group, index) => {
+        if (!group.length) return centroids[index];
+        return [0, 1, 2, 3].map(featureIndex => average(group.map(vector => vector.values[featureIndex])));
+      });
+    }
+
+    return vectors.map(vector => {
+      let clusterIndex = 0;
+      let bestDistance = Number.MAX_SAFE_INTEGER;
+      centroids.forEach((centroid, index) => {
+        const distance = Math.sqrt(centroid.reduce((sum, value, centroidIndex) => sum + ((value - vector.values[centroidIndex]) ** 2), 0));
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          clusterIndex = index;
+        }
+      });
+
+      const centroid = {
+        attendance: centroids[clusterIndex][0],
+        engagement: centroids[clusterIndex][1],
+        retention: centroids[clusterIndex][2],
+        conversion: centroids[clusterIndex][3]
+      };
+
+      return { ...vector.eventRecord, ClusterIndex: clusterIndex, ClusterLabel: clusterLabel(centroid) };
+    });
   }
 
   function computeMetrics(events, engagementRows) {
-    const maxAttendance = Math.max(...events.map(eventRow => eventRow.Attendance), 1);
-    const eventsByYear = events.reduce((acc, eventRow) => {
-      if (!acc[eventRow._sourceYearKey]) {
-        acc[eventRow._sourceYearKey] = [];
-      }
-      acc[eventRow._sourceYearKey].push(eventRow);
-      return acc;
+    const maxAttendance = Math.max(...events.map(eventRecord => eventRecord.Attendance), 1);
+    const responseMap = buildResponseMap(events, engagementRows);
+    const eventsByYear = events.reduce((collection, eventRecord) => {
+      if (!collection[eventRecord._sourceYearKey]) collection[eventRecord._sourceYearKey] = [];
+      collection[eventRecord._sourceYearKey].push(eventRecord);
+      return collection;
     }, {});
 
-    Object.values(eventsByYear).forEach(yearEvents => {
-      yearEvents.sort((a, b) => a._sortDate - b._sortDate);
-    });
+    Object.values(eventsByYear).forEach(yearEvents => yearEvents.sort((a, b) => a._sortDate - b._sortDate));
 
-    events.forEach(eventRow => {
-      const responses = engagementRows.filter(response => eventMatchesResponse(eventRow, response));
-      const ratings = responses.map(response => toNumber(response.Rating)).filter(Boolean);
-      const avgRating = ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : 0;
-
-      const yesReturnIntentCount = responses.filter(response => normalizeYesNo(response['Would you attend again?']) === 'yes').length;
-      const maybeReturnIntentCount = responses.filter(response => normalizeYesNo(response['Would you attend again?']) === 'maybe').length;
-      const returningCount = responses.filter(response => normalizeYesNo(response['Is this your first FBLA event?']) === 'no').length;
-      const firstTimers = responses.filter(response => normalizeYesNo(response['Is this your first FBLA event?']) === 'yes');
-      const recentParticipants = responses.filter(response => normalizeYesNo(response['Have you attended an FBLA event in the last 30 days?']) === 'yes');
-
-      const firstTimerYes = firstTimers.filter(response => normalizeYesNo(response['Would you attend again?']) === 'yes');
-      const responseCount = responses.length;
-      const firstTimerCount = firstTimers.length;
-      const attendanceScore = eventRow.Attendance / maxAttendance;
+    events.forEach(eventRecord => {
+      const responses = responseMap.get(eventRecord) || [];
+      const ratings = responses.map(responseRecord => toNumber(responseRecord.Rating)).filter(Boolean);
+      const avgRating = average(ratings);
+      const returnIntent = responses.filter(responseRecord => normalizeYesNo(responseRecord['Would you attend again?']) === 'yes').length / Math.max(responses.length, 1);
+      const maybeRate = responses.filter(responseRecord => normalizeYesNo(responseRecord['Would you attend again?']) === 'maybe').length / Math.max(responses.length, 1);
+      const returningRate = responses.filter(responseRecord => normalizeYesNo(responseRecord['Is this your first FBLA event?']) === 'no').length / Math.max(responses.length, 1);
+      const firstTimers = responses.filter(responseRecord => normalizeYesNo(responseRecord['Is this your first FBLA event?']) === 'yes');
+      const firstTimeConversion = firstTimers.filter(responseRecord => normalizeYesNo(responseRecord['Would you attend again?']) === 'yes').length / Math.max(firstTimers.length, 1);
+      const recentParticipationRate = responses.filter(responseRecord => normalizeYesNo(responseRecord['Have you attended an FBLA event in the last 30 days?']) === 'yes').length / Math.max(responses.length, 1);
+      const firstTimerShare = firstTimers.length / Math.max(responses.length, 1);
+      const attendanceScore = eventRecord.Attendance / maxAttendance;
       const ratingScore = avgRating / 5;
-      const returnIntentRate = responseCount ? yesReturnIntentCount / responseCount : 0;
 
-      eventRow.ResponseCount = responseCount;
-      eventRow.AvgRating = avgRating;
-      eventRow.WouldAttendPercent = returnIntentRate;
-      eventRow.MaybeAttendPercent = responseCount ? maybeReturnIntentCount / responseCount : 0;
-      eventRow.ReturningRate = responseCount ? returningCount / responseCount : 0;
-      eventRow.FirstTimerShare = responseCount ? firstTimerCount / responseCount : 0;
-      eventRow.FirstTimeConversion = firstTimerCount ? firstTimerYes.length / firstTimerCount : 0;
-      eventRow.RecentParticipationRate = responseCount ? recentParticipants.length / responseCount : 0;
-      eventRow.EngagementIndex = (attendanceScore * 0.35 + ratingScore * 0.35 + returnIntentRate * 0.2 + eventRow.FirstTimeConversion * 0.1) * 100;
-      eventRow.AttendanceScore = attendanceScore;
-      eventRow.RatingScore = ratingScore;
-      eventRow.ReturnIntentScore = returnIntentRate;
-      eventRow.MomentumRate = 0;
-      eventRow.MomentumLabel = 'No next event';
-      eventRow._responses = responses;
+      eventRecord.ResponseCount = responses.length;
+      eventRecord.AvgRating = avgRating;
+      eventRecord.WouldAttendPercent = responses.length ? returnIntent : 0;
+      eventRecord.MaybeAttendPercent = responses.length ? maybeRate : 0;
+      eventRecord.ReturningRate = responses.length ? returningRate : 0;
+      eventRecord.FirstTimerShare = responses.length ? firstTimerShare : 0;
+      eventRecord.FirstTimeConversion = firstTimers.length ? firstTimeConversion : 0;
+      eventRecord.RecentParticipationRate = responses.length ? recentParticipationRate : 0;
+      eventRecord.EngagementIndex = (attendanceScore * 0.32 + ratingScore * 0.28 + returnIntent * 0.2 + firstTimeConversion * 0.1 + recentParticipationRate * 0.1) * 100;
+      eventRecord.RetentionScore = (returnIntent * 0.42 + returningRate * 0.23 + firstTimeConversion * 0.2 + recentParticipationRate * 0.15) * 100;
+      eventRecord.QualityScore = (attendanceScore * 0.22 + ratingScore * 0.24 + (eventRecord.EngagementIndex / 100) * 0.22 + (eventRecord.RetentionScore / 100) * 0.18 + firstTimeConversion * 0.14) * 100;
+      const themeCounts = {};
+      responses.forEach(responseRecord => {
+        classifyCommentThemes(responseRecord.Comment).forEach(theme => {
+          themeCounts[theme] = (themeCounts[theme] || 0) + 1;
+        });
+      });
+      eventRecord.CommentThemeCounts = themeCounts;
+      eventRecord.TopThemes = summarizeThemeCounts(themeCounts);
+      eventRecord._responses = responses;
     });
 
     Object.values(eventsByYear).forEach(yearEvents => {
-      yearEvents.forEach((eventRow, index) => {
-        if (index < yearEvents.length - 1 && eventRow.Attendance > 0) {
-          const nextEvent = yearEvents[index + 1];
-          eventRow.MomentumRate = nextEvent.Attendance / eventRow.Attendance;
-          eventRow.MomentumLabel = nextEvent['Event Name'];
-        }
+      yearEvents.forEach((eventRecord, index) => {
+        const previous = index > 0 ? yearEvents[index - 1] : null;
+        const next = index < yearEvents.length - 1 ? yearEvents[index + 1] : null;
+        eventRecord.PreviousAttendance = previous ? previous.Attendance : 0;
+        eventRecord.NextAttendance = next ? next.Attendance : 0;
+        eventRecord.MomentumRate = previous ? growthRate(eventRecord.Attendance, previous.Attendance) : 0;
+        eventRecord.NextMomentumRate = next ? growthRate(next.Attendance, eventRecord.Attendance) : 0;
+        eventRecord.MomentumLabel = next ? next['Event Name'] : 'No next event';
       });
     });
 
-    return events;
+    const clustered = buildEventClusters(events);
+    clustered.forEach((clusteredEvent, index) => {
+      events[index].ClusterIndex = clusteredEvent.ClusterIndex;
+      events[index].ClusterLabel = clusteredEvent.ClusterLabel;
+    });
+
+    events.forEach(eventRecord => {
+      const prediction = buildPredictionContext(events, eventRecord, { excludeEvent: eventRecord, onlyHistorical: true });
+      eventRecord.PredictedAttendance = prediction.prediction;
+      eventRecord.PredictionLow = prediction.low;
+      eventRecord.PredictionHigh = prediction.high;
+      eventRecord.PredictionConfidence = prediction.confidence;
+      eventRecord.PredictionConfidenceLabel = prediction.confidenceLabel;
+      eventRecord.PredictionWhy = prediction.explanation;
+      eventRecord.PredictionDelta = eventRecord.Attendance - prediction.prediction;
+    });
+
+    return events.sort((a, b) => a._sortDate - b._sortDate);
   }
 
   function summarizeSelection(events) {
     if (!events.length) {
       return {
+        totalEvents: 0,
+        totalResponses: 0,
         avgAttendance: 0,
         avgRating: 0,
         avgEngagement: 0,
-        avgReturningRate: 0,
+        avgRetentionScore: 0,
+        avgQualityScore: 0,
         avgReturnIntent: 0,
+        avgReturningRate: 0,
         avgFirstTimeConversion: 0,
-        avgRecentParticipation: 0,
         avgFirstTimerShare: 0,
-        totalEvents: 0,
-        totalResponses: 0
+        avgRecentParticipation: 0,
+        avgPredictedAttendance: 0,
+        growthRate: 0,
+        attendanceConsistency: 0,
+        medianAttendance: 0
       };
     }
 
-    const totals = events.reduce((acc, eventRow) => {
-      acc.avgAttendance += eventRow.Attendance;
-      acc.avgRating += eventRow.AvgRating;
-      acc.avgEngagement += eventRow.EngagementIndex;
-      acc.avgReturningRate += eventRow.ReturningRate;
-      acc.avgReturnIntent += eventRow.WouldAttendPercent;
-      acc.avgFirstTimeConversion += eventRow.FirstTimeConversion;
-      acc.avgRecentParticipation += eventRow.RecentParticipationRate;
-      acc.avgFirstTimerShare += eventRow.FirstTimerShare;
-      acc.totalResponses += eventRow.ResponseCount;
-      return acc;
+    const attendances = events.map(eventRecord => eventRecord.Attendance);
+    const totals = events.reduce((summary, eventRecord) => {
+      summary.totalResponses += eventRecord.ResponseCount;
+      summary.avgAttendance += eventRecord.Attendance;
+      summary.avgRating += eventRecord.AvgRating;
+      summary.avgEngagement += eventRecord.EngagementIndex;
+      summary.avgRetentionScore += eventRecord.RetentionScore;
+      summary.avgQualityScore += eventRecord.QualityScore;
+      summary.avgReturnIntent += eventRecord.WouldAttendPercent;
+      summary.avgReturningRate += eventRecord.ReturningRate;
+      summary.avgFirstTimeConversion += eventRecord.FirstTimeConversion;
+      summary.avgFirstTimerShare += eventRecord.FirstTimerShare;
+      summary.avgRecentParticipation += eventRecord.RecentParticipationRate;
+      summary.avgPredictedAttendance += eventRecord.PredictedAttendance;
+      return summary;
     }, {
+      totalResponses: 0,
       avgAttendance: 0,
       avgRating: 0,
       avgEngagement: 0,
-      avgReturningRate: 0,
+      avgRetentionScore: 0,
+      avgQualityScore: 0,
       avgReturnIntent: 0,
+      avgReturningRate: 0,
       avgFirstTimeConversion: 0,
-      avgRecentParticipation: 0,
       avgFirstTimerShare: 0,
-      totalResponses: 0
+      avgRecentParticipation: 0,
+      avgPredictedAttendance: 0
     });
 
-    const count = events.length;
+    const first = events[0];
+    const last = events[events.length - 1];
+    const consistency = 100 - clamp((standardDeviation(attendances) / Math.max(average(attendances), 1)) * 100, 0, 100);
+
     return {
-      avgAttendance: totals.avgAttendance / count,
-      avgRating: totals.avgRating / count,
-      avgEngagement: totals.avgEngagement / count,
-      avgReturningRate: totals.avgReturningRate / count,
-      avgReturnIntent: totals.avgReturnIntent / count,
-      avgFirstTimeConversion: totals.avgFirstTimeConversion / count,
-      avgRecentParticipation: totals.avgRecentParticipation / count,
-      avgFirstTimerShare: totals.avgFirstTimerShare / count,
-      totalEvents: count,
-      totalResponses: totals.totalResponses
+      totalEvents: events.length,
+      totalResponses: totals.totalResponses,
+      avgAttendance: totals.avgAttendance / events.length,
+      avgRating: totals.avgRating / events.length,
+      avgEngagement: totals.avgEngagement / events.length,
+      avgRetentionScore: totals.avgRetentionScore / events.length,
+      avgQualityScore: totals.avgQualityScore / events.length,
+      avgReturnIntent: totals.avgReturnIntent / events.length,
+      avgReturningRate: totals.avgReturningRate / events.length,
+      avgFirstTimeConversion: totals.avgFirstTimeConversion / events.length,
+      avgFirstTimerShare: totals.avgFirstTimerShare / events.length,
+      avgRecentParticipation: totals.avgRecentParticipation / events.length,
+      avgPredictedAttendance: totals.avgPredictedAttendance / events.length,
+      growthRate: first && last ? growthRate(last.Attendance, first.Attendance) : 0,
+      attendanceConsistency: consistency,
+      medianAttendance: median(attendances)
     };
   }
 
   function buildMonthlySeries(events, selectedYearKey) {
-    const yearKeys = selectedYearKey === 'all'
-      ? [...new Set(events.map(eventRow => eventRow._sourceYearKey))]
-      : [selectedYearKey];
-
+    const yearKeys = selectedYearKey === 'all' ? [...new Set(events.map(eventRecord => eventRecord._sourceYearKey))] : [selectedYearKey];
     return yearKeys.map(yearKey => {
-      const label = yearKey === 'all'
-        ? 'All Years'
-        : schoolYearLabelFromKey(yearKey);
-      const yearEvents = events.filter(eventRow => eventRow._sourceYearKey === yearKey);
+      const yearEvents = events.filter(eventRecord => eventRecord._sourceYearKey === yearKey);
       return {
         yearKey,
-        label,
-        attendance: fblaMonthOrder.map(month => yearEvents
-          .filter(eventRow => eventRow['Month Name'] === month)
-          .reduce((sum, eventRow) => sum + eventRow.Attendance, 0)),
-        engagement: fblaMonthOrder.map(month => {
-          const monthEvents = yearEvents.filter(eventRow => eventRow['Month Name'] === month);
-          if (!monthEvents.length) {
-            return null;
-          }
-          return monthEvents.reduce((sum, eventRow) => sum + eventRow.EngagementIndex, 0) / monthEvents.length;
+        label: schoolYearLabelFromKey(yearKey),
+        attendance: FBLA_MONTH_ORDER.map(monthName => yearEvents.filter(eventRecord => eventRecord['Month Name'] === monthName).reduce((sum, eventRecord) => sum + eventRecord.Attendance, 0)),
+        quality: FBLA_MONTH_ORDER.map(monthName => {
+          const monthEvents = yearEvents.filter(eventRecord => eventRecord['Month Name'] === monthName);
+          return monthEvents.length ? average(monthEvents.map(eventRecord => eventRecord.QualityScore)) : null;
+        }),
+        retention: FBLA_MONTH_ORDER.map(monthName => {
+          const monthEvents = yearEvents.filter(eventRecord => eventRecord['Month Name'] === monthName);
+          return monthEvents.length ? average(monthEvents.map(eventRecord => eventRecord.RetentionScore)) : null;
         })
       };
     });
   }
 
   function buildTypePerformance(events) {
-    const typeMap = events.reduce((acc, eventRow) => {
-      if (!acc[eventRow['Event Type']]) {
-        acc[eventRow['Event Type']] = {
-          type: eventRow['Event Type'],
-          count: 0,
-          avgAttendance: 0,
-          avgEngagement: 0,
-          avgReturnIntent: 0,
-          avgReturningRate: 0,
-          avgFirstTimeConversion: 0
-        };
-      }
+    const types = [...new Set(events.map(eventRecord => eventRecord['Event Type']))];
+    return types.map(type => {
+      const typeEvents = events.filter(eventRecord => eventRecord['Event Type'] === type);
+      const attendanceValues = typeEvents.map(eventRecord => eventRecord.Attendance);
+      return {
+        type,
+        count: typeEvents.length,
+        avgAttendance: average(attendanceValues),
+        avgQualityScore: average(typeEvents.map(eventRecord => eventRecord.QualityScore)),
+        avgRetentionScore: average(typeEvents.map(eventRecord => eventRecord.RetentionScore)),
+        avgReturnIntent: average(typeEvents.map(eventRecord => eventRecord.WouldAttendPercent)),
+        avgFirstTimeConversion: average(typeEvents.map(eventRecord => eventRecord.FirstTimeConversion)),
+        consistency: 100 - clamp((standardDeviation(attendanceValues) / Math.max(average(attendanceValues), 1)) * 100, 0, 100)
+      };
+    }).sort((a, b) => b.avgQualityScore - a.avgQualityScore);
+  }
 
-      const entry = acc[eventRow['Event Type']];
-      entry.count += 1;
-      entry.avgAttendance += eventRow.Attendance;
-      entry.avgEngagement += eventRow.EngagementIndex;
-      entry.avgReturnIntent += eventRow.WouldAttendPercent;
-      entry.avgReturningRate += eventRow.ReturningRate;
-      entry.avgFirstTimeConversion += eventRow.FirstTimeConversion;
-      return acc;
-    }, {});
-
-    return Object.values(typeMap).map(entry => ({
-      ...entry,
-      avgAttendance: entry.avgAttendance / entry.count,
-      avgEngagement: entry.avgEngagement / entry.count,
-      avgReturnIntent: entry.avgReturnIntent / entry.count,
-      avgReturningRate: entry.avgReturningRate / entry.count,
-      avgFirstTimeConversion: entry.avgFirstTimeConversion / entry.count
-    })).sort((a, b) => b.avgEngagement - a.avgEngagement);
+  function buildSeasonPerformance(events) {
+    return ['Fall', 'Winter', 'Spring', 'Summer'].map(season => {
+      const seasonEvents = events.filter(eventRecord => eventRecord._season === season);
+      return {
+        season,
+        count: seasonEvents.length,
+        avgAttendance: average(seasonEvents.map(eventRecord => eventRecord.Attendance)),
+        avgQualityScore: average(seasonEvents.map(eventRecord => eventRecord.QualityScore)),
+        avgRetentionScore: average(seasonEvents.map(eventRecord => eventRecord.RetentionScore))
+      };
+    }).filter(entry => entry.count > 0);
   }
 
   function buildMonthPerformance(events) {
-    const monthMap = events.reduce((acc, eventRow) => {
-      if (!acc[eventRow['Month Name']]) {
-        acc[eventRow['Month Name']] = {
-          month: eventRow['Month Name'],
-          count: 0,
-          avgAttendance: 0,
-          avgEngagement: 0,
-          avgReturnIntent: 0
-        };
-      }
-
-      const entry = acc[eventRow['Month Name']];
-      entry.count += 1;
-      entry.avgAttendance += eventRow.Attendance;
-      entry.avgEngagement += eventRow.EngagementIndex;
-      entry.avgReturnIntent += eventRow.WouldAttendPercent;
-      return acc;
-    }, {});
-
-    return sortFblaMonths(Object.keys(monthMap)).map(month => {
-      const entry = monthMap[month];
+    return sortFblaMonths([...new Set(events.map(eventRecord => eventRecord['Month Name']))]).map(monthName => {
+      const monthEvents = events.filter(eventRecord => eventRecord['Month Name'] === monthName);
       return {
-        ...entry,
-        avgAttendance: entry.avgAttendance / entry.count,
-        avgEngagement: entry.avgEngagement / entry.count,
-        avgReturnIntent: entry.avgReturnIntent / entry.count
+        month: monthName,
+        count: monthEvents.length,
+        avgAttendance: average(monthEvents.map(eventRecord => eventRecord.Attendance)),
+        avgQualityScore: average(monthEvents.map(eventRecord => eventRecord.QualityScore)),
+        avgRetentionScore: average(monthEvents.map(eventRecord => eventRecord.RetentionScore))
       };
     });
   }
 
-  function buildRecommendations(events) {
-    if (!events.length) {
-      return [];
-    }
+  function buildTimingInsights(events) {
+    const weekdayInsights = WEEKDAY_NAMES.map(day => {
+      const dayEvents = events.filter(eventRecord => eventRecord._weekday === day);
+      return {
+        label: day,
+        count: dayEvents.length,
+        avgAttendance: average(dayEvents.map(eventRecord => eventRecord.Attendance)),
+        avgQualityScore: average(dayEvents.map(eventRecord => eventRecord.QualityScore))
+      };
+    }).filter(entry => entry.count > 0).sort((a, b) => b.avgQualityScore - a.avgQualityScore);
 
+    const timeInsights = TIME_BUCKETS.map(bucket => {
+      const bucketEvents = events.filter(eventRecord => eventRecord._timeBucket === bucket);
+      return {
+        label: bucket,
+        count: bucketEvents.length,
+        avgAttendance: average(bucketEvents.map(eventRecord => eventRecord.Attendance)),
+        avgQualityScore: average(bucketEvents.map(eventRecord => eventRecord.QualityScore))
+      };
+    }).filter(entry => entry.count > 0).sort((a, b) => b.avgQualityScore - a.avgQualityScore);
+
+    return {
+      bestWeekday: weekdayInsights[0] || null,
+      bestTimeBucket: timeInsights[0] || null,
+      weekdayInsights,
+      timeInsights,
+      hasTimeData: timeInsights.some(entry => entry.label !== 'Unknown')
+    };
+  }
+
+  function buildExecutiveSummary(events) {
+    const summary = summarizeSelection(events);
     const typePerformance = buildTypePerformance(events);
-    const monthPerformance = buildMonthPerformance(events);
-    const bestType = typePerformance[0];
-    const weakestType = typePerformance[typePerformance.length - 1];
-    const bestMonth = [...monthPerformance].sort((a, b) => b.avgEngagement - a.avgEngagement)[0];
-    const highestConversionEvent = [...events].sort((a, b) => b.FirstTimeConversion - a.FirstTimeConversion)[0];
-    const strongestReturningEvent = [...events].sort((a, b) => b.ReturningRate - a.ReturningRate)[0];
+    const timing = buildTimingInsights(events);
+    return [
+      {
+        title: 'Top growth lever',
+        detail: typePerformance[0] ? `${typePerformance[0].type} events are leading at ${typePerformance[0].avgQualityScore.toFixed(1)} quality with ${typePerformance[0].avgAttendance.toFixed(0)} average attendance.` : 'Add more event data to detect the strongest format.'
+      },
+      {
+        title: 'Current chapter health',
+        detail: `The chapter is averaging ${summary.avgAttendance.toFixed(0)} attendance, ${summary.avgQualityScore.toFixed(1)} quality, and ${summary.avgRetentionScore.toFixed(1)} retention.`
+      },
+      {
+        title: 'Best timing signal',
+        detail: timing.bestWeekday ? `${timing.bestWeekday.label} is the strongest day signal so far${timing.hasTimeData && timing.bestTimeBucket ? `, with ${timing.bestTimeBucket.label.toLowerCase()} as the strongest time bucket` : ''}.` : 'Timing insights will appear once more event data is available.'
+      }
+    ];
+  }
 
+  function buildRiskAlerts(events) {
+    const alerts = [];
+    const recentEvents = [...events].sort((a, b) => a._sortDate - b._sortDate).slice(-4);
+    if (recentEvents.length >= 3) {
+      const trend = growthRate(average(recentEvents.slice(-2).map(eventRecord => eventRecord.Attendance)), average(recentEvents.slice(0, 2).map(eventRecord => eventRecord.Attendance)));
+      if (trend < -0.12) alerts.push({ level: 'high', title: 'Attendance trend is slipping', detail: `Recent events are down ${(Math.abs(trend) * 100).toFixed(0)}% versus the earlier recent baseline.` });
+    }
+    const lowIntentEvents = events.filter(eventRecord => eventRecord.WouldAttendPercent < 0.55);
+    if (lowIntentEvents.length) alerts.push({ level: 'medium', title: 'Return intent risk detected', detail: `${lowIntentEvents.length} event${lowIntentEvents.length === 1 ? '' : 's'} are under 55% return intent and should be reviewed for format or messaging changes.` });
+    const predictionMisses = events.filter(eventRecord => eventRecord.PredictionConfidence > 0.5 && eventRecord.Attendance < eventRecord.PredictionLow);
+    if (predictionMisses.length) alerts.push({ level: 'medium', title: 'Forecast misses suggest execution issues', detail: `${predictionMisses.length} recent event${predictionMisses.length === 1 ? '' : 's'} underperformed even against the lower confidence bound.` });
+    const weakConversion = events.filter(eventRecord => eventRecord.FirstTimeConversion > 0 && eventRecord.FirstTimeConversion < 0.5);
+    if (weakConversion.length) alerts.push({ level: 'low', title: 'First-time conversion can improve', detail: `${weakConversion.length} event${weakConversion.length === 1 ? '' : 's'} are bringing in first-timers but not converting them strongly into likely returners.` });
+    return alerts.slice(0, 4);
+  }
+
+  function buildRecommendations(events) {
+    const typePerformance = buildTypePerformance(events);
+    const monthPerformance = buildMonthPerformance(events).sort((a, b) => b.avgQualityScore - a.avgQualityScore);
+    const timing = buildTimingInsights(events);
+    const bestEvent = [...events].sort((a, b) => b.QualityScore - a.QualityScore)[0];
+    const worstEvent = [...events].sort((a, b) => a.QualityScore - b.QualityScore)[0];
     const recommendations = [];
+    if (typePerformance[0]) recommendations.push({ title: `Scale ${typePerformance[0].type} events`, detail: `${typePerformance[0].type} leads the portfolio with ${typePerformance[0].avgQualityScore.toFixed(1)} quality and ${typePerformance[0].avgRetentionScore.toFixed(1)} retention.` });
+    if (monthPerformance[0]) recommendations.push({ title: `Lean into ${monthPerformance[0].month}`, detail: `${monthPerformance[0].month} is the strongest month signal so far with ${monthPerformance[0].avgQualityScore.toFixed(1)} average quality.` });
+    if (timing.bestWeekday) recommendations.push({ title: `Optimize toward ${timing.bestWeekday.label}`, detail: `${timing.bestWeekday.label} events are currently producing the best timing results.` });
+    if (bestEvent) recommendations.push({ title: `Reuse the pattern from ${bestEvent['Event Name']}`, detail: `${bestEvent['Event Name']} is your best-performing event at ${bestEvent.QualityScore.toFixed(1)} quality with ${(bestEvent.WouldAttendPercent * 100).toFixed(0)}% return intent.` });
+    if (worstEvent) recommendations.push({ title: `Rebuild the ${worstEvent['Event Name']} playbook`, detail: `Its quality score is only ${worstEvent.QualityScore.toFixed(1)}. Focus on timing, promotion, and a clearer value proposition.` });
+    return recommendations.slice(0, 5);
+  }
 
-    if (bestType) {
-      recommendations.push({
-        title: `Prioritize ${bestType.type} events`,
-        detail: `${bestType.type} events lead with ${bestType.avgEngagement.toFixed(1)} EI and ${(bestType.avgReturnIntent * 100).toFixed(0)}% return intent. Build your chapter calendar around this format.`
+  function buildEventInsights(events) {
+    const sorted = [...events].sort((a, b) => b.QualityScore - a.QualityScore);
+    const best = sorted[0];
+    const worst = sorted[sorted.length - 1];
+    return {
+      best,
+      worst,
+      bestInsight: best ? `${best['Event Name']} is leading with ${best.QualityScore.toFixed(1)} quality, ${(best.WouldAttendPercent * 100).toFixed(0)}% return intent, and ${best.Attendance} attendance.` : 'No best-event insight available yet.',
+      worstInsight: worst ? `${worst['Event Name']} is trailing at ${worst.QualityScore.toFixed(1)} quality. Improve promotion, event structure, or timing before repeating the format unchanged.` : 'No worst-event insight available yet.'
+    };
+  }
+
+  function buildCommentThemeSummary(events) {
+    const totals = {};
+    events.forEach(eventRecord => {
+      Object.entries(eventRecord.CommentThemeCounts || {}).forEach(([theme, count]) => {
+        totals[theme] = (totals[theme] || 0) + count;
       });
-    }
+    });
 
-    if (bestMonth) {
-      recommendations.push({
-        title: `Lean into ${bestMonth.month}`,
-        detail: `${bestMonth.month} delivers the strongest engagement trend at ${bestMonth.avgEngagement.toFixed(1)} EI. Schedule signature recruiting or showcase events there.`
-      });
-    }
+    return Object.entries(totals)
+      .sort((a, b) => b[1] - a[1])
+      .map(([theme, count]) => ({ theme, count }));
+  }
 
-    if (highestConversionEvent) {
-      recommendations.push({
-        title: `Reuse the onboarding pattern from ${highestConversionEvent['Event Name']}`,
-        detail: `${(highestConversionEvent.FirstTimeConversion * 100).toFixed(0)}% of first-time attendees said they would come back. Mirror that event's promotion, structure, and follow-up for growth campaigns.`
-      });
-    }
+  function buildWeeklyBrief(events) {
+    const recentEvents = [...events].sort((a, b) => a._sortDate - b._sortDate).slice(-4);
+    const summary = summarizeSelection(recentEvents);
+    const themeSummary = buildCommentThemeSummary(recentEvents);
+    const bestEvent = [...recentEvents].sort((a, b) => b.QualityScore - a.QualityScore)[0];
+    const watchEvent = [...recentEvents].sort((a, b) => a.QualityScore - b.QualityScore)[0];
 
-    if (weakestType && weakestType.type !== bestType?.type) {
-      recommendations.push({
-        title: `Rework ${weakestType.type} strategy`,
-        detail: `${weakestType.type} events trail at ${weakestType.avgEngagement.toFixed(1)} EI. Test shorter formats, stronger reminders, or pair them with a high-performing event type.`
-      });
-    }
+    return {
+      headline: recentEvents.length
+        ? `Weekly brief based on the latest ${recentEvents.length} event${recentEvents.length === 1 ? '' : 's'}`
+        : 'Weekly brief unavailable until events are loaded',
+      bullets: recentEvents.length ? [
+        `Average attendance is ${summary.avgAttendance.toFixed(0)} with a ${(summary.growthRate * 100).toFixed(0)}% trend across the latest window.`,
+        bestEvent ? `${bestEvent['Event Name']} is the strongest recent model at ${bestEvent.QualityScore.toFixed(1)} quality.` : 'No strongest event identified yet.',
+        watchEvent ? `${watchEvent['Event Name']} needs attention with ${watchEvent.QualityScore.toFixed(1)} quality and ${(watchEvent.WouldAttendPercent * 100).toFixed(0)}% return intent.` : 'No watch-list event identified yet.',
+        themeSummary.length ? `Top comment themes this week: ${themeSummary.slice(0, 3).map(item => `${item.theme} (${item.count})`).join(', ')}.` : 'No comment themes available yet.'
+      ] : ['Add more event history to generate the officer brief.']
+    };
+  }
 
-    if (strongestReturningEvent) {
-      recommendations.push({
-        title: `Use ${strongestReturningEvent['Event Name']} as a retention anchor`,
-        detail: `${(strongestReturningEvent.ReturningRate * 100).toFixed(0)}% of respondents were returning members, making it a strong anchor for officer outreach and repeat attendance campaigns.`
-      });
-    }
+  function buildGoalTracking(events, goals) {
+    const summary = summarizeSelection(events);
+    const resolvedGoals = { ...DEFAULT_CONFIG.goals, ...(goals || {}) };
+    return [
+      { key: 'averageAttendance', label: 'Average Attendance Goal', current: summary.avgAttendance, target: resolvedGoals.averageAttendance },
+      { key: 'averageQualityScore', label: 'Quality Score Goal', current: summary.avgQualityScore, target: resolvedGoals.averageQualityScore },
+      { key: 'averageRetentionScore', label: 'Retention Score Goal', current: summary.avgRetentionScore, target: resolvedGoals.averageRetentionScore },
+      { key: 'totalEvents', label: 'Events Run Goal', current: summary.totalEvents, target: resolvedGoals.totalEvents }
+    ].map(goal => ({ ...goal, progress: goal.target ? clamp((goal.current / goal.target) * 100, 0, 100) : 0, remaining: Math.max(goal.target - goal.current, 0) }));
+  }
 
-    return recommendations.slice(0, 4);
+  function buildABTest(events, options) {
+    const groupA = events.filter(eventRecord => (!options.groupAType || options.groupAType === 'All' || eventRecord['Event Type'] === options.groupAType) && (!options.groupAMonth || options.groupAMonth === 'All' || eventRecord['Month Name'] === options.groupAMonth));
+    const groupB = events.filter(eventRecord => (!options.groupBType || options.groupBType === 'All' || eventRecord['Event Type'] === options.groupBType) && (!options.groupBMonth || options.groupBMonth === 'All' || eventRecord['Month Name'] === options.groupBMonth));
+
+    const metricsA = {
+      attendance: average(groupA.map(eventRecord => eventRecord.Attendance)),
+      quality: average(groupA.map(eventRecord => eventRecord.QualityScore)),
+      retention: average(groupA.map(eventRecord => eventRecord.RetentionScore))
+    };
+    const metricsB = {
+      attendance: average(groupB.map(eventRecord => eventRecord.Attendance)),
+      quality: average(groupB.map(eventRecord => eventRecord.QualityScore)),
+      retention: average(groupB.map(eventRecord => eventRecord.RetentionScore))
+    };
+
+    const qualityDelta = metricsA.quality - metricsB.quality;
+    const winner = qualityDelta >= 0 ? 'A' : 'B';
+    return {
+      groupA,
+      groupB,
+      metricsA,
+      metricsB,
+      winner,
+      summary: groupA.length && groupB.length ? `Format ${winner} is stronger on quality by ${Math.abs(qualityDelta).toFixed(1)} points.` : 'Select two event segments with data to compare them.'
+    };
+  }
+
+  function filterEvents(events, filters = {}) {
+    return events.filter(eventRecord => {
+      if (filters.yearKey && filters.yearKey !== 'all' && eventRecord._sourceYearKey !== filters.yearKey) return false;
+      if (filters.type && filters.type !== 'All' && eventRecord['Event Type'] !== filters.type) return false;
+      if (filters.month && filters.month !== 'All' && eventRecord['Month Name'] !== filters.month) return false;
+      return true;
+    });
   }
 
   async function loadConfig() {
     const configured = await fetchJsonIfPresent('data-sources.json');
-    if (!configured) {
-      return defaultConfig;
-    }
-
+    if (!configured) return DEFAULT_CONFIG;
     return {
-      ...defaultConfig,
+      ...DEFAULT_CONFIG,
       ...configured,
-      sources: configured.sources && configured.sources.length ? configured.sources : defaultConfig.sources
+      goals: { ...DEFAULT_CONFIG.goals, ...(configured.goals || {}) },
+      sources: configured.sources && configured.sources.length ? configured.sources : DEFAULT_CONFIG.sources
     };
   }
 
@@ -537,25 +887,22 @@ window.FBLADashboardData = (() => {
         engagement: source.engagement || source.engagementUrl || []
       };
 
-      const loadedEvents = await loadFirstAvailable(normalizedSource.events);
-      if (!loadedEvents || !loadedEvents.rows.length) {
-        continue;
-      }
-
-      const loadedEngagement = await loadFirstAvailable(normalizedSource.engagement);
-      normalizedSource._eventsPath = loadedEvents.path;
-      normalizedSource._engagementPath = loadedEngagement ? loadedEngagement.path : '';
+      const eventsSource = await loadFirstAvailable(normalizedSource.events);
+      if (!eventsSource || !eventsSource.rows.length) continue;
+      const engagementSource = await loadFirstAvailable(normalizedSource.engagement);
+      normalizedSource._eventsPath = eventsSource.path;
+      normalizedSource._engagementPath = engagementSource ? engagementSource.path : '';
 
       sourceResults.push({
         source: normalizedSource,
-        events: loadedEvents.rows.map(eventRow => normalizeEvent(eventRow, normalizedSource)),
-        engagement: (loadedEngagement?.rows || []).map(row => normalizeEngagement(row, normalizedSource))
+        events: eventsSource.rows.map(record => normalizeEvent(record, normalizedSource)),
+        engagement: (engagementSource?.rows || []).map(record => normalizeEngagement(record, normalizedSource))
       });
     }
 
-    const allEvents = sourceResults.flatMap(result => result.events);
-    const allEngagement = sourceResults.flatMap(result => result.engagement);
-    const computedEvents = computeMetrics(allEvents, allEngagement);
+    const events = sourceResults.flatMap(result => result.events);
+    const engagement = sourceResults.flatMap(result => result.engagement);
+    const computedEvents = computeMetrics(events, engagement);
 
     return {
       config,
@@ -567,33 +914,18 @@ window.FBLADashboardData = (() => {
         eventCount: result.events.length,
         responseCount: result.engagement.length
       })),
+      years: sourceResults.map(result => ({ yearKey: result.source.yearKey, label: result.source.label })),
       events: computedEvents,
-      engagement: allEngagement,
-      years: sourceResults.map(result => ({
-        yearKey: result.source.yearKey,
-        label: result.source.label
-      })),
-      refreshIntervalMs: (config.refreshIntervalMinutes || defaultConfig.refreshIntervalMinutes) * 60 * 1000
+      engagement,
+      refreshIntervalMs: (config.refreshIntervalMinutes || DEFAULT_CONFIG.refreshIntervalMinutes) * 60 * 1000
     };
   }
 
-  function filterEvents(events, filters = {}) {
-    return events.filter(eventRow => {
-      if (filters.yearKey && filters.yearKey !== 'all' && eventRow._sourceYearKey !== filters.yearKey) {
-        return false;
-      }
-      if (filters.type && filters.type !== 'All' && eventRow['Event Type'] !== filters.type) {
-        return false;
-      }
-      if (filters.month && filters.month !== 'All' && eventRow['Month Name'] !== filters.month) {
-        return false;
-      }
-      return true;
-    });
-  }
-
   return {
-    fblaMonthOrder,
+    FBLA_MONTH_ORDER,
+    WEEKDAY_NAMES,
+    TIME_BUCKETS,
+    DEFAULT_CONFIG,
     sortFblaMonths,
     schoolYearLabelFromKey,
     loadAllData,
@@ -601,7 +933,17 @@ window.FBLADashboardData = (() => {
     summarizeSelection,
     buildMonthlySeries,
     buildTypePerformance,
+    buildSeasonPerformance,
     buildMonthPerformance,
-    buildRecommendations
+    buildTimingInsights,
+    buildExecutiveSummary,
+    buildRiskAlerts,
+    buildRecommendations,
+    buildEventInsights,
+    buildCommentThemeSummary,
+    buildWeeklyBrief,
+    buildGoalTracking,
+    buildScenarioPrediction,
+    buildABTest
   };
 })();

@@ -8,6 +8,13 @@ Each source can point to:
 - published Google Sheets CSV URLs
 - mixed fallback arrays where the dashboard tries the first available path
 
+The platform now also supports:
+- multi-year analytics
+- anonymous event-level forecasting
+- comment theme classification
+- weekly officer strategy briefs
+- goal tracking
+
 ## Current config file
 
 `data-sources.json`
@@ -17,6 +24,12 @@ Example structure:
 ```json
 {
   "refreshIntervalMinutes": 5,
+  "goals": {
+    "averageAttendance": 120,
+    "averageQualityScore": 78,
+    "averageRetentionScore": 72,
+    "totalEvents": 18
+  },
   "sources": [
     {
       "yearKey": "2025",
@@ -28,16 +41,6 @@ Example structure:
       "engagement": [
         "engagement.csv",
         "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/export?format=csv&gid=222222222"
-      ]
-    },
-    {
-      "yearKey": "2026",
-      "label": "2025-26",
-      "events": [
-        "events26.csv"
-      ],
-      "engagement": [
-        "engagement26.csv"
       ]
     }
   ]
@@ -60,15 +63,13 @@ https://docs.google.com/spreadsheets/d/SHEET_ID/export?format=csv&gid=TAB_GID
 
 ## Recommended n8n flow
 
-Use n8n when you want AI-assisted updates, validation, or syncing from forms/databases.
-
 Suggested workflow:
 
 1. Trigger: Google Form submission, scheduled trigger, Airtable update, or webhook.
-2. Optional AI step: classify the event, clean comments, or generate tags/recommendations.
-3. Validation step: make sure required columns exist and event names are standardized.
+2. Validation step: make sure required columns exist and event names are standardized.
+3. Optional AI step: classify comments, clean text, suggest event tags, or create short officer summaries.
 4. Google Sheets node: append or update the matching yearly tab.
-5. Optional notification step: send a Discord/email summary to officers.
+5. Optional notification step: send a Discord or email strategy brief to officers.
 
 ## n8n fields to keep consistent
 
@@ -80,6 +81,7 @@ Event CSV columns:
 - `Month`
 - `Month Name`
 - optional: `School Year End`
+- optional but useful: `Time` or `Start Time`
 
 Engagement CSV columns:
 - `Timestamp`
@@ -95,24 +97,16 @@ Engagement CSV columns:
 ## Best way to use AI in n8n
 
 Good AI tasks:
-- suggest event categories when officers forget to tag them
 - summarize comments into positives, friction points, and action items
-- score event themes for recruitment, retention, and competition prep
-- generate officer alerts when a month's engagement drops below target
+- generate weekly officer briefs
+- score event themes for recruitment, retention, and chapter culture
+- alert officers when attendance or return intent is slipping
+- recommend next-month event focus
 
 Avoid using AI to overwrite raw attendance or ratings. Keep those as source-of-truth values.
 
-## Recommendation engine direction
+## Privacy model
 
-The dashboard already generates strategy recommendations from:
-- engagement index trends
-- return intent
-- first-time conversion
-- returning member rate
-- monthly and event-type performance
-
-Next upgrade ideas if you want to keep going:
-- add member-level IDs to measure true person-to-person retention instead of attendance momentum
-- add recommendation weights by chapter goal like recruitment, competition success, or retention
-- let n8n write a weekly `strategy-summary.json` file with AI recommendations for officers
-- add a "goal mode" selector in the dashboard for Recruitment, Retention, Service, and Competition
+This system is intentionally anonymous.
+Do not add member IDs if your chapter wants to stay fully privacy-first.
+The platform is designed to work with anonymous event data and self-reported attendee signals.

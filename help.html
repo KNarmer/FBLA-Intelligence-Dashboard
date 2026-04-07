@@ -2,176 +2,154 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>FBLA Dashboard Help</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
-<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-
-<style>
-body { font-family: 'Roboto', sans-serif; margin:0; background:#f5f5f5; display:flex; }
-h1 { color:#003DA5; margin-bottom:20px; }
-.sidebar {
-  width:220px;
-  background:#003DA5;
-  color:white;
-  height:100vh;
-  padding-top:70px;
-  position:fixed;
-  top:0; left:0;
-  display:flex; flex-direction:column; gap:10px;
-  box-shadow:2px 0 10px rgba(0,0,0,0.2);
-  transition: transform 0.3s ease;
-  z-index:1000;
-}
-.sidebar.collapsed { transform: translateX(-220px); }
-.sidebar-toggle {
-  position:fixed;
-  top:10px;
-  left:10px;
-  background:#003DA5;
-  color:white;
-  border:none;
-  border-radius:50%;
-  width:40px;
-  height:40px;
-  cursor:pointer;
-  z-index:1002;
-  font-size:18px;
-  box-shadow:0 2px 5px rgba(0,0,0,0.2);
-}
-.sidebar a {
-  color:white;
-  padding:12px 20px;
-  text-decoration:none;
-  font-weight:500;
-  border-left:4px solid transparent;
-  transition: all 0.2s;
-}
-.sidebar a:hover {
-  background:#002080;
-  border-left:4px solid #FFB81C;
-}
-.sidebar a.active {
-  background:#002080;
-  border-left:4px solid #FFB81C;
-}
-.main-content {
-  margin-left:240px;
-  padding:20px;
-  width:100%;
-  transition: margin-left 0.3s ease;
-}
-.main-content.expanded { margin-left:20px; }
-h2 { color:#FFB81C; margin-top:30px; font-size:1.6em; border-bottom:2px solid #003DA5; padding-bottom:5px; }
-p { line-height:1.6; font-size:1em; }
-ul { margin-left:20px; margin-bottom:15px; }
-li { margin-bottom:8px; }
-.formula { background:#e8f0fe; border-left:5px solid #003DA5; padding:10px; margin:10px 0; font-family:'Courier New', monospace; }
-.section-box { background:white; border-radius:12px; padding:20px; margin-bottom:20px; box-shadow:0 4px 10px rgba(0,0,0,0.1); }
-.highlight { color:#003DA5; font-weight:bold; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FBLA Intelligence Help</title>
+<link rel="stylesheet" href="styles.css">
+<script src="ui-common.js" defer></script>
 </head>
 <body>
-
 <button class="sidebar-toggle" id="sidebarToggle">☰</button>
-
 <div class="sidebar" id="sidebar">
-  <a href="start.html">Dashboard</a>
+  <div class="sidebar-brand"><span>Edge AI Suite</span><span>FBLA Command Center</span></div>
+  <a href="start.html">Executive Dashboard</a>
+  <a href="charts.html">Intelligence Lab</a>
+  <a href="strategy.html">Strategy & Takeaways</a>
   <a href="help.html" class="active">Help</a>
-  <a href="charts.html">Charts</a>
 </div>
 
 <div class="main-content" id="mainContent">
-<h1>FBLA Intelligence Dashboard - Help & Guide</h1>
+  <div class="top-actions"><button class="theme-toggle" id="themeToggle">Light Mode</button></div>
+  <section class="hero">
+    <div class="hero-card">
+      <div class="kicker">System Guide</div>
+      <h1>How the FBLA edge-AI system works.</h1>
+      <p>This dashboard now combines analytics, forecasting, clustering, strategy recommendations, anonymous retention signals, and officer-ready summaries into one connected platform.</p>
+    </div>
+    <div class="hero-card">
+      <div class="section-head"><h2>Navigation</h2><p>What each page is for</p></div>
+      <div class="code-box">Executive Dashboard = fast leadership view
+Intelligence Lab = forecasting, simulation, A/B testing
+Strategy & Takeaways = weekly brief + planning notes
+Help = formulas, concepts, setup guidance</div>
+    </div>
+  </section>
 
-<div class="section-box">
-<h2>1. Multi-Year System</h2>
-<p>The dashboard now reads from <span class="highlight">multiple yearly CSV sources</span> using <span class="highlight">data-sources.json</span>. That means you can track separate school years like <span class="highlight">2024-25</span> and <span class="highlight">2025-26</span> while also viewing <span class="highlight">All Years</span> together.</p>
-<ul>
-  <li>Each year can use its own events CSV and engagement CSV.</li>
-  <li>The year dropdown updates scorecards, charts, library cards, and strategy recommendations.</li>
-  <li>When All Years is selected, month charts compare years side by side.</li>
-</ul>
-</div>
+  <section class="help-grid">
+    <div class="help-card">
+      <h3>Executive Dashboard</h3>
+      <ul>
+        <li>Event quality score</li>
+        <li>Predicted attendance and confidence range</li>
+        <li>Retention score</li>
+        <li>Attendance consistency</li>
+        <li>Growth rate</li>
+        <li>Goal tracking</li>
+        <li>Risk alerts</li>
+        <li>Best / worst event insights</li>
+        <li>Event intelligence library</li>
+      </ul>
+    </div>
 
-<div class="section-box">
-<h2>2. Retention Analytics</h2>
-<p>The retention system is now more transparent by separating different concepts instead of hiding them inside one number.</p>
-<ul>
-  <li><span class="highlight">Returning Member Rate:</span> Share of respondents who are not first-time attendees.</li>
-  <li><span class="highlight">Return Intent:</span> Share of respondents who said they would attend again.</li>
-  <li><span class="highlight">First-Time Share:</span> Share of respondents who were first-time attendees.</li>
-  <li><span class="highlight">First-Time Conversion:</span> Share of first-time attendees who said they would come back.</li>
-  <li><span class="highlight">Recent Participation:</span> Share of respondents who attended another FBLA event in the last 30 days.</li>
-  <li><span class="highlight">Attendance Momentum:</span> Compares attendance to the next chronological event in that school year. This is an attendance-flow signal, not person-level retention.</li>
-</ul>
-</div>
+    <div class="help-card">
+      <h3>Intelligence Lab</h3>
+      <ul>
+        <li>Scenario simulator for “what if we change X?”</li>
+        <li>A/B testing for event formats</li>
+        <li>Event clustering</li>
+        <li>Monthly and seasonal trend analysis</li>
+        <li>Timing detector for day and time patterns</li>
+        <li>Type-vs-type strategic comparison</li>
+      </ul>
+    </div>
 
-<div class="section-box">
-<h2>3. Recommendation Engine</h2>
-<p>The Chapter Growth-Strategy Engine generates recommendations from data trends.</p>
-<ul>
-  <li>It looks at event type performance, month performance, return intent, first-time conversion, and engagement index.</li>
-  <li>It surfaces strong event formats to repeat and weaker ones to redesign.</li>
-  <li>It is designed as a starting strategy engine and can be extended further if you add member-level IDs later.</li>
-</ul>
-</div>
+    <div class="help-card">
+      <h3>Strategy & Takeaways</h3>
+      <ul>
+        <li>Officer-ready weekly brief</li>
+        <li>Current strategy priorities</li>
+        <li>Comment-theme intelligence</li>
+        <li>Fast planning takeaways without chart overload</li>
+      </ul>
+      <p>This separate tab helps because strategy needs more reading space than the executive dashboard. The downside is one more navigation step, but the payoff is a much cleaner planning experience.</p>
+    </div>
 
-<div class="section-box">
-<h2>4. Live Google Sheets Sync</h2>
-<p>The code can now pull live CSV data from published Google Sheets links through <span class="highlight">data-sources.json</span>. You can keep local CSVs as fallbacks or switch entirely to live sheet URLs.</p>
-<ul>
-  <li>Published Google Sheets CSV links work directly in the dashboard.</li>
-  <li>The dashboard auto-refreshes on a timer so new sheet data appears without code edits.</li>
-  <li>Full setup notes are in <span class="highlight">AUTOMATION_SETUP.md</span>.</li>
-</ul>
-</div>
+    <div class="help-card">
+      <h3>Anonymous Retention Logic</h3>
+      <p>This system does not use member IDs.</p>
+      <ul>
+        <li><strong>Returning Rate:</strong> self-reported non-first-time attendees</li>
+        <li><strong>First-Time Share:</strong> share of first-time attendees</li>
+        <li><strong>First-Time Conversion:</strong> first-timers who say they would return</li>
+        <li><strong>Recent Participation:</strong> attended another FBLA event in the last 30 days</li>
+        <li><strong>Attendance Momentum:</strong> attendance change from one event to the next</li>
+      </ul>
+      <p>That means the dashboard is honest: it tracks retention signals, not person-level identity.</p>
+    </div>
 
-<div class="section-box">
-<h2>5. Core Formulas</h2>
-<div class="formula">
-  <b>Average Rating:</b><br>
-  Avg Rating = (Sum of Ratings) / (Number of Responses)
-</div>
-<div class="formula">
-  <b>Return Intent:</b><br>
-  Return Intent = (Number of "Yes" responses to "Would you attend again?") / (Total Responses)
-</div>
-<div class="formula">
-  <b>First-Time Conversion:</b><br>
-  First-Time Conversion = (First-timers who said "Yes" to "Would you attend again?") / (Total First-timers)
-</div>
-<div class="formula">
-  <b>Engagement Index:</b><br>
-  EI = (Attendance Score x 0.35) + (Rating Score x 0.35) + (Return Intent x 0.20) + (First-Time Conversion x 0.10)
-</div>
-<div class="formula">
-  <b>Attendance Momentum:</b><br>
-  Momentum = (Next Event Attendance) / (Current Event Attendance)
-</div>
-</div>
+    <div class="help-card">
+      <h3>Duplicate Event Names</h3>
+      <p>Repeated events like “General Meeting” are kept distinct by date and year. Event cards, modal lookups, and local event IDs use name + date + year together so those recurring events stay correctly separated.</p>
+    </div>
 
-<div class="section-box">
-<h2>6. n8n Integration</h2>
-<p>You can use n8n to automate data movement and AI enrichment.</p>
-<ul>
-  <li>Push new form responses or event updates into Google Sheets automatically.</li>
-  <li>Use AI nodes to summarize comments or classify event types before writing to Sheets.</li>
-  <li>Keep raw attendance and ratings as your source of truth, and let AI add insights around them.</li>
-</ul>
+    <div class="help-card">
+      <h3>Forecasting Model</h3>
+      <p>The predicted attendance engine blends:</p>
+      <ul>
+        <li>same event type history</li>
+        <li>same FBLA month</li>
+        <li>same season</li>
+        <li>same weekday</li>
+        <li>same time bucket when available</li>
+        <li>recent chapter momentum</li>
+      </ul>
+    </div>
+
+    <div class="help-card">
+      <h3>AI Comment Themes</h3>
+      <p>Comments are classified locally into themes such as:</p>
+      <ul>
+        <li>Belonging</li>
+        <li>Energy</li>
+        <li>Timing</li>
+        <li>Logistics</li>
+        <li>Communication</li>
+        <li>Leadership</li>
+        <li>Competition</li>
+        <li>Service</li>
+      </ul>
+      <p>This is keyword-based local intelligence, so it is fast, private, and school-friendly.</p>
+    </div>
+
+    <div class="help-card">
+      <h3>Light / Dark Mode</h3>
+      <p>Every page now supports a light and dark mode toggle. The setting is saved locally in your browser so officers can choose the view they prefer.</p>
+    </div>
+
+    <div class="help-card">
+      <h3>Live Data</h3>
+      <p>The dashboard reads <strong>data-sources.json</strong> and can pull from local CSVs or live Google Sheets CSV links. Full automation guidance is in <strong>AUTOMATION_SETUP.md</strong>.</p>
+    </div>
+
+    <div class="help-card">
+      <h3>Optional Future Data Improvements</h3>
+      <ul>
+        <li>Add event time fields to strengthen timing detection</li>
+        <li>Add promotion channel quality fields for even better forecasting</li>
+        <li>Add more years to make predictions and seasonality more reliable</li>
+      </ul>
+    </div>
+  </section>
 </div>
 
 <script>
 const sidebar = document.getElementById('sidebar');
 const sidebarToggle = document.getElementById('sidebarToggle');
 const mainContent = document.getElementById('mainContent');
-
-sidebarToggle.addEventListener('click', () => {
+sidebarToggle.onclick = () => {
   sidebar.classList.toggle('collapsed');
   mainContent.classList.toggle('expanded');
   sidebarToggle.textContent = sidebar.classList.contains('collapsed') ? '☰' : '✕';
-});
+};
 </script>
 </body>
 </html>

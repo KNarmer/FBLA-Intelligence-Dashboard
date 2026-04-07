@@ -1,5 +1,11 @@
-{
+﻿{
   "refreshIntervalMinutes": 5,
+  "goals": {
+    "averageAttendance": 120,
+    "averageQualityScore": 78,
+    "averageRetentionScore": 72,
+    "totalEvents": 18
+  },
   "sources": [
     {
       "yearKey": "2025",

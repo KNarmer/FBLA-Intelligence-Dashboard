@@ -1,0 +1,66 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FBLA Strategy & Takeaways</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="dashboard-data.js" defer></script>
+<script src="ui-common.js" defer></script>
+<script src="strategy-page.js" defer></script>
+</head>
+<body>
+<button class="sidebar-toggle" id="sidebarToggle">☰</button>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-brand"><span>Edge AI Suite</span><span>FBLA Command Center</span></div>
+  <a href="start.html">Executive Dashboard</a>
+  <a href="charts.html">Intelligence Lab</a>
+  <a href="strategy.html" class="active">Strategy & Takeaways</a>
+  <a href="help.html">Help</a>
+</div>
+
+<div class="main-content" id="mainContent">
+  <div class="top-actions"><button class="theme-toggle" id="themeToggle">Light Mode</button></div>
+  <section class="hero">
+    <div class="hero-card">
+      <div class="kicker">Officer Strategy Desk</div>
+      <h1>Current key takeaways and weekly officer brief.</h1>
+      <p>This page exists because strategy needs more room than the executive dashboard. It keeps planning, briefing, and comment intelligence in one focused workflow without crowding the operational view.</p>
+      <div class="status-line" id="strategyStatus"></div>
+    </div>
+    <div class="hero-card">
+      <div class="section-head"><h2>Scope</h2><p>Switch the strategy window by school year.</p></div>
+      <div class="filter-group"><label for="strategyYear">Year Scope</label><select id="strategyYear"><option value="all">All Years</option></select></div>
+    </div>
+  </section>
+
+  <section class="split-grid">
+    <div class="panel">
+      <div class="section-head"><h2 id="briefHeadline">Weekly Brief</h2><p>Officer-ready summary from recent events</p></div>
+      <ul id="briefBullets" style="color:var(--muted);"></ul>
+    </div>
+    <div class="panel">
+      <div class="section-head"><h2>Current Takeaways</h2><p>Short, readable strategy notes</p></div>
+      <div class="cards-grid" id="takeawaysCards"></div>
+    </div>
+  </section>
+
+  <section class="split-grid" style="margin-top:22px;">
+    <div class="panel">
+      <div class="section-head"><h2>Strategy Priorities</h2><p>What the edge AI thinks you should do next</p></div>
+      <div class="cards-grid" id="strategyCards"></div>
+    </div>
+    <div class="panel">
+      <div class="section-head"><h2>Comment Theme Intelligence</h2><p>Local AI classification of anonymous feedback themes</p></div>
+      <div class="canvas-wrap small"><canvas id="themeChart"></canvas></div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:22px;">
+    <div class="section-head"><h2>Recent Strategy Trend</h2><p>Quality and retention in the latest event window</p></div>
+    <div class="canvas-wrap"><canvas id="briefTrend"></canvas></div>
+  </section>
+</div>
+</body>
+</html>
