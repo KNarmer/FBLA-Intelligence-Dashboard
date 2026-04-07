@@ -7,6 +7,18 @@ const labState = {
   charts: {}
 };
 
+function formatNumber(value) {
+  return Number.isFinite(value) ? value.toFixed(0) : '0';
+}
+
+function formatDecimal(value) {
+  return Number.isFinite(value) ? value.toFixed(1) : '0.0';
+}
+
+function formatPercent(value) {
+  return Number.isFinite(value) ? `${value.toFixed(0)}%` : '0%';
+}
+
 function labEvents() {
   return FBLA_LAB.filterEvents(labState.allEvents, { yearKey: labState.activeYear, month: labState.activeMonth, type: labState.activeType });
 }
@@ -102,21 +114,55 @@ function renderInsights(events) {
   document.getElementById('timingDetector').innerHTML = `
     <div class="insight-card">
       <div class="section-label">Optimal Day</div>
-      <p>${timing.bestWeekday ? `${timing.bestWeekday.label} is currently the best-performing day.` : 'Not enough date data yet.'}</p>
+      <p>${timing.bestWeekday ? `${timing.bestWeekday.label} is currently the best-performing day with ${formatDecimal(timing.bestWeekday.avgQualityScore)} average quality.` : 'Not enough date data yet.'}</p>
     </div>
     <div class="insight-card">
       <div class="section-label">Optimal Time</div>
-      <p>${timing.hasTimeData && timing.bestTimeBucket ? `${timing.bestTimeBucket.label} is currently the strongest time bucket.` : 'No time-of-day data yet, but the engine is ready if you add it later.'}</p>
+      <p>${timing.hasTimeData && timing.bestTimeBucket ? `${timing.bestTimeBucket.label} is currently the strongest time bucket with ${formatNumber(timing.bestTimeBucket.avgAttendance)} average attendance.` : 'No time-of-day data yet, but the engine is ready if you add it later.'}</p>
+    </div>
+    <div class="insight-card">
+      <div class="section-label">Timing Readiness</div>
+      <p>${timing.hasTimeData ? 'Time data is present, so the detector is using both weekday and time-bucket signals.' : 'The detector is currently relying on weekday/date patterns only because event time data is still limited.'}</p>
     </div>
   `;
 
   const typePerformance = FBLA_LAB.buildTypePerformance(events);
-  document.getElementById('typePerformanceTable').innerHTML = `
-    <table>
-      <thead><tr><th>Type</th><th>Events</th><th>Attendance</th><th>Quality</th><th>Retention</th><th>Consistency</th></tr></thead>
-      <tbody>${typePerformance.map(entry => `<tr><td>${entry.type}</td><td>${entry.count}</td><td>${entry.avgAttendance.toFixed(0)}</td><td>${entry.avgQualityScore.toFixed(1)}</td><td>${entry.avgRetentionScore.toFixed(1)}</td><td>${entry.consistency.toFixed(0)}%</td></tr>`).join('')}</tbody>
-    </table>
-  `;
+  const topTypes = typePerformance.slice(0, 6);
+  const bestQuality = [...typePerformance].sort((a, b) => b.avgQualityScore - a.avgQualityScore)[0];
+  const bestRetention = [...typePerformance].sort((a, b) => b.avgRetentionScore - a.avgRetentionScore)[0];
+  const mostStable = [...typePerformance].sort((a, b) => b.consistency - a.consistency)[0];
+
+  chart('typePerformanceDeepDive', 'typePerformanceDeepDive', {
+    type: 'bar',
+    data: {
+      labels: topTypes.map(entry => entry.type),
+      datasets: [
+        { label: 'Quality', data: topTypes.map(entry => Number(entry.avgQualityScore.toFixed(1))), backgroundColor: 'rgba(0, 61, 165, 0.72)', borderColor: '#003da5' },
+        { label: 'Retention', data: topTypes.map(entry => Number(entry.avgRetentionScore.toFixed(1))), backgroundColor: 'rgba(255, 184, 28, 0.72)', borderColor: '#ffb81c' },
+        { label: 'Consistency', data: topTypes.map(entry => Number(entry.consistency.toFixed(1))), backgroundColor: 'rgba(10, 135, 84, 0.62)', borderColor: '#0a8754' }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, max: 100 } }
+    }
+  });
+
+  document.getElementById('typePerformanceHighlights').innerHTML = typePerformance.length ? `
+    <div class="insight-card">
+      <div class="section-label">Best Overall Format</div>
+      <p>${bestQuality.type} leads on quality at ${formatDecimal(bestQuality.avgQualityScore)} with ${formatNumber(bestQuality.avgAttendance)} average attendance across ${bestQuality.count} event${bestQuality.count === 1 ? '' : 's'}.</p>
+    </div>
+    <div class="insight-card">
+      <div class="section-label">Best Retention Builder</div>
+      <p>${bestRetention.type} leads on retention at ${formatDecimal(bestRetention.avgRetentionScore)} and averages ${formatPercent(bestRetention.avgReturnIntent * 100)} return intent.</p>
+    </div>
+    <div class="insight-card">
+      <div class="section-label">Most Stable Format</div>
+      <p>${mostStable.type} is the most consistent at ${formatPercent(mostStable.consistency)} attendance stability, which makes it a strong planning anchor.</p>
+    </div>
+  ` : '<div class="insight-card"><div class="section-label">No type comparison yet</div><p>Add more event data to unlock event-type performance analysis.</p></div>';
 }
 
 function renderScenario() {
@@ -130,8 +176,9 @@ function renderScenario() {
   });
 
   document.getElementById('scenarioOutput').innerHTML = `
-    <div class="metric-card"><div class="metric-label">Predicted Attendance</div><div class="metric-value">${result.prediction.toFixed(0)}</div><div class="metric-meta">Range ${result.low.toFixed(0)} - ${result.high.toFixed(0)}</div></div>
-    <div class="metric-card"><div class="metric-label">Confidence</div><div class="metric-value">${result.confidenceLabel}</div><div class="metric-meta">${(result.confidence * 100).toFixed(0)}% confidence</div></div>
+    <div class="metric-card"><div class="metric-label">Predicted Attendance</div><div class="metric-value">${formatNumber(result.prediction)}</div><div class="metric-meta">Range ${formatNumber(result.low)} - ${formatNumber(result.high)}</div></div>
+    <div class="metric-card"><div class="metric-label">Confidence</div><div class="metric-value">${result.confidenceLabel}</div><div class="metric-meta">${formatPercent(result.confidence * 100)} confidence</div></div>
+    <div class="metric-card"><div class="metric-label">Strongest Driver</div><div class="metric-value">${result.strongestDriver}</div><div class="metric-meta">Top historical signal behind this forecast</div></div>
     <div class="insight-card"><div class="section-label">Why this prediction</div><p>${result.explanation.join(' ')}</p></div>
   `;
 }
@@ -144,18 +191,59 @@ function renderABTest() {
     groupBMonth: document.getElementById('groupBMonth').value
   });
 
-  document.getElementById('abOutput').innerHTML = `
-    <div class="insight-card"><div class="section-label">A/B Result</div><p>${result.summary}</p></div>
-    <div class="table-shell">
-      <table>
-        <thead><tr><th>Format</th><th>Avg Attendance</th><th>Quality</th><th>Retention</th></tr></thead>
-        <tbody>
-          <tr><td>Format A</td><td>${result.metricsA.attendance.toFixed(0)}</td><td>${result.metricsA.quality.toFixed(1)}</td><td>${result.metricsA.retention.toFixed(1)}</td></tr>
-          <tr><td>Format B</td><td>${result.metricsB.attendance.toFixed(0)}</td><td>${result.metricsB.quality.toFixed(1)}</td><td>${result.metricsB.retention.toFixed(1)}</td></tr>
-        </tbody>
-      </table>
+  const groupALabel = `${document.getElementById('groupAType').value} / ${document.getElementById('groupAMonth').value}`;
+  const groupBLabel = `${document.getElementById('groupBType').value} / ${document.getElementById('groupBMonth').value}`;
+  const qualityGap = result.metricsA.quality - result.metricsB.quality;
+  const attendanceGap = result.metricsA.attendance - result.metricsB.attendance;
+  const retentionGap = result.metricsA.retention - result.metricsB.retention;
+
+  document.getElementById('abOutput').innerHTML = result.groupA.length && result.groupB.length ? `
+    <div class="cards-grid">
+      <div class="metric-card"><div class="metric-label">Current Winner</div><div class="metric-value">Format ${result.winner}</div><div class="metric-meta">${result.summary}</div></div>
+      <div class="metric-card"><div class="metric-label">Sample Sizes</div><div class="metric-value">${result.groupA.length} vs ${result.groupB.length}</div><div class="metric-meta">Format A events vs Format B events</div></div>
+      <div class="metric-card"><div class="metric-label">Quality Gap</div><div class="metric-value ${qualityGap >= 0 ? 'metric-positive' : 'metric-negative'}">${qualityGap >= 0 ? '+' : ''}${formatDecimal(qualityGap)}</div><div class="metric-meta">Format A minus Format B</div></div>
+      <div class="metric-card"><div class="metric-label">Attendance Gap</div><div class="metric-value ${attendanceGap >= 0 ? 'metric-positive' : 'metric-negative'}">${attendanceGap >= 0 ? '+' : ''}${formatNumber(attendanceGap)}</div><div class="metric-meta">Average attendance difference</div></div>
     </div>
-  `;
+    <div class="split-grid" style="margin-top:18px;">
+      <div class="insight-card">
+        <div class="section-label">Format A Scope</div>
+        <p>${groupALabel}</p>
+        <div class="stat-list">
+          <div class="stat-row"><span>Attendance</span><strong>${formatNumber(result.metricsA.attendance)}</strong></div>
+          <div class="stat-row"><span>Quality</span><strong>${formatDecimal(result.metricsA.quality)}</strong></div>
+          <div class="stat-row"><span>Retention</span><strong>${formatDecimal(result.metricsA.retention)}</strong></div>
+        </div>
+      </div>
+      <div class="insight-card">
+        <div class="section-label">Format B Scope</div>
+        <p>${groupBLabel}</p>
+        <div class="stat-list">
+          <div class="stat-row"><span>Attendance</span><strong>${formatNumber(result.metricsB.attendance)}</strong></div>
+          <div class="stat-row"><span>Quality</span><strong>${formatDecimal(result.metricsB.quality)}</strong></div>
+          <div class="stat-row"><span>Retention</span><strong>${formatDecimal(result.metricsB.retention)}</strong></div>
+        </div>
+      </div>
+    </div>
+    <div class="insight-card" style="margin-top:18px;">
+      <div class="section-label">Decision Readout</div>
+      <p>${result.summary} The retention gap is ${retentionGap >= 0 ? '+' : ''}${formatDecimal(retentionGap)} points and the attendance gap is ${attendanceGap >= 0 ? '+' : ''}${formatNumber(attendanceGap)} attendees.</p>
+    </div>
+  ` : '<div class="insight-card"><div class="section-label">A/B comparison unavailable</div><p>Select two event segments that both have data so the comparison engine can produce a clean result.</p></div>';
+
+  chart('abComparisonChart', 'abComparisonChart', {
+    type: 'bar',
+    data: {
+      labels: ['Attendance', 'Quality', 'Retention'],
+      datasets: [
+        { label: 'Format A', data: [Number(result.metricsA.attendance.toFixed(1)), Number(result.metricsA.quality.toFixed(1)), Number(result.metricsA.retention.toFixed(1))], backgroundColor: 'rgba(0, 61, 165, 0.72)', borderColor: '#003da5' },
+        { label: 'Format B', data: [Number(result.metricsB.attendance.toFixed(1)), Number(result.metricsB.quality.toFixed(1)), Number(result.metricsB.retention.toFixed(1))], backgroundColor: 'rgba(255, 184, 28, 0.72)', borderColor: '#ffb81c' }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false
+    }
+  });
 }
 
 function renderLab() {

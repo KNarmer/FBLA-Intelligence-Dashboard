@@ -201,7 +201,7 @@ function sortEvents(events) {
 
 function renderEventLibrary(events) {
   document.getElementById('eventLibrary').innerHTML = sortEvents(events).map(event => `
-    <div class="event-card" data-event="${event['Event Name']}|${event.Date}|${event._sourceYearKey}">
+    <div class="event-card" data-event="${event['Event Name']}|${event.Date}|${event._sourceYearKey}" tabindex="0">
       <div class="section-label">${event._sourceLabel} | ${event.ClusterLabel}</div>
       <div class="metric-value">${event['Event Name']}</div>
       <p><b>Date:</b> ${event.Date} | <b>Day:</b> ${event._weekday}</p>
@@ -213,12 +213,34 @@ function renderEventLibrary(events) {
       </div>
       <div>${(event.TopThemes || []).map(theme => `<span class="theme-chip">${theme}</span>`).join('')}</div>
       <p>${event.Attendance} actual attendance | predicted ${event.PredictedAttendance.toFixed(0)} (${event.PredictionConfidenceLabel})</p>
-      <div class="bar-track"><div class="bar-fill" style="width:${event.QualityScore}%"></div></div>
+      <p><b>Engagement Index Bar:</b> ${event.EngagementIndex.toFixed(1)}</p>
+      <div class="bar-track">
+        <div
+          class="bar-fill engagement-bar"
+          role="img"
+          aria-label="Engagement Index ${event.EngagementIndex.toFixed(1)} out of 100 for ${event['Event Name']}"
+          data-width="${event.EngagementIndex.toFixed(1)}"
+          style="width:0%"
+        ></div>
+      </div>
     </div>
   `).join('');
 
   document.querySelectorAll('#eventLibrary .event-card').forEach(card => {
     card.onclick = () => openModal(card.dataset.event);
+    const bar = card.querySelector('.engagement-bar');
+    const animateIn = () => { if (bar) bar.style.width = `${bar.dataset.width}%`; };
+    const animateOut = () => { if (bar) bar.style.width = '0%'; };
+    card.addEventListener('mouseenter', animateIn);
+    card.addEventListener('mouseleave', animateOut);
+    card.addEventListener('focus', animateIn);
+    card.addEventListener('blur', animateOut);
+    card.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openModal(card.dataset.event);
+      }
+    });
   });
 }
 
@@ -238,12 +260,27 @@ function openModal(key) {
     <p><b>Date:</b> ${event.Date} | <b>Type:</b> ${event['Event Type']} | <b>Weekday:</b> ${event._weekday}</p>
     <p><b>Attendance:</b> ${event.Attendance} | <b>Confidence Range:</b> ${event.PredictionLow.toFixed(0)} - ${event.PredictionHigh.toFixed(0)}</p>
     <p><b>Engagement Index:</b> ${event.EngagementIndex.toFixed(1)} | <b>Retention Score:</b> ${event.RetentionScore.toFixed(1)} | <b>Quality Score:</b> ${event.QualityScore.toFixed(1)}</p>
+    <div class="bar-track" aria-hidden="true">
+      <div
+        class="bar-fill modal-engagement-bar"
+        role="img"
+        aria-label="Engagement Index ${event.EngagementIndex.toFixed(1)} out of 100 for ${event['Event Name']}"
+        data-width="${event.EngagementIndex.toFixed(1)}"
+        style="width:0%"
+      ></div>
+    </div>
     <p><b>Why this prediction:</b> ${event.PredictionWhy.join(' ')}</p>
     <p><b>Anonymous attendee mix:</b> ${(event.FirstTimerShare * 100).toFixed(0)}% first-time, ${(event.ReturningRate * 100).toFixed(0)}% returning, ${(event.RecentParticipationRate * 100).toFixed(0)}% attended in the last 30 days.</p>
     <p><b>AI comment themes:</b> ${(event.TopThemes || []).length ? event.TopThemes.join(', ') : 'No strong comment themes detected yet.'}</p>
   `;
   document.getElementById('modalCommentsBody').innerHTML = event._responses.length ? event._responses.map(response => `<tr><td>${response.Timestamp || ''}</td><td>${response.Rating || ''}</td><td>${response.Comment || ''}</td><td>${response['Would you attend again?'] || ''}</td></tr>`).join('') : '<tr><td colspan="4">No comments available for this event.</td></tr>';
   document.getElementById('eventModal').style.display = 'block';
+  const modalBar = document.querySelector('.modal-engagement-bar');
+  if (modalBar) {
+    requestAnimationFrame(() => {
+      modalBar.style.width = `${modalBar.dataset.width}%`;
+    });
+  }
 }
 
 function renderAll() {

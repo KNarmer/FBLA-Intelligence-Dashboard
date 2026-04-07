@@ -68,6 +68,10 @@
         <div class="filter-group"><label for="groupBMonth">Format B Month</label><select id="groupBMonth"><option value="All">All Months</option></select></div>
       </div>
       <div id="abOutput" style="margin-top:18px;"></div>
+      <div class="chart-shell" style="margin-top:18px;">
+        <div class="section-head"><h3>A/B Comparison Graph</h3><p>Attendance, quality, and retention side by side</p></div>
+        <div class="canvas-wrap small"><canvas id="abComparisonChart"></canvas></div>
+      </div>
     </div>
   </section>
 
@@ -77,8 +81,9 @@
       <div class="cards-grid" id="timingDetector"></div>
     </div>
     <div class="panel">
-      <div class="section-head"><h2>Event Type Performance Table</h2><p>Anonymous strategy comparison by format</p></div>
-      <div class="table-shell" id="typePerformanceTable"></div>
+      <div class="section-head"><h2>Event Type Performance</h2><p>Anonymous strategy comparison by format</p></div>
+      <div class="canvas-wrap"><canvas id="typePerformanceDeepDive"></canvas></div>
+      <div class="cards-grid" id="typePerformanceHighlights" style="margin-top:18px;"></div>
     </div>
   </section>
 </div>

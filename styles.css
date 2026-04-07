@@ -412,6 +412,11 @@ body[data-theme="dark"] .goal-progress {
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.16);
 }
 
+.event-card:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
 .event-badges {
   display: flex;
   flex-wrap: wrap;
@@ -459,6 +464,7 @@ body[data-theme="dark"] .bar-track {
   height: 100%;
   border-radius: inherit;
   background: var(--good);
+  transition: width 0.6s ease;
 }
 
 .table-shell {
@@ -585,6 +591,33 @@ body[data-theme="dark"] .code-box {
   white-space: normal;
   word-break: normal;
   overflow-wrap: anywhere;
+}
+
+.stat-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(0, 61, 165, 0.05);
+  border: 1px solid rgba(0, 61, 165, 0.1);
+  color: var(--muted);
+}
+
+.stat-row strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+body[data-theme="dark"] .stat-row {
+  background: rgba(79, 141, 255, 0.12);
+  border-color: rgba(79, 141, 255, 0.16);
 }
 
 @media (max-width: 1200px) {
