@@ -620,6 +620,45 @@ body[data-theme="dark"] .stat-row {
   border-color: rgba(79, 141, 255, 0.16);
 }
 
+.draft-items {
+  display: grid;
+  gap: 14px;
+}
+
+.draft-item {
+  padding: 16px;
+  border-radius: 10px;
+  background: rgba(0, 61, 165, 0.04);
+  border: 1px solid rgba(0, 61, 165, 0.1);
+}
+
+.draft-item-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.remove-line-btn {
+  padding: 8px 12px;
+  border: 1px solid rgba(192, 57, 43, 0.25);
+  border-radius: 8px;
+  background: rgba(192, 57, 43, 0.08);
+  color: var(--bad);
+  cursor: pointer;
+}
+
+.remove-line-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+body[data-theme="dark"] .draft-item {
+  background: rgba(79, 141, 255, 0.1);
+  border-color: rgba(79, 141, 255, 0.16);
+}
+
 @media (max-width: 1200px) {
   .hero,
   .split-grid,

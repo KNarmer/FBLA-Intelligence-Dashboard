@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FBLA Finance Tracker</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="dashboard-data.js" defer></script>
+<script src="ui-common.js" defer></script>
+<script src="finance-page.js" defer></script>
+</head>
+<body>
+<button class="sidebar-toggle" id="sidebarToggle">☰</button>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-brand"><span>FBLA Command Center</span></div>
+  <a href="start.html">Executive Dashboard</a>
+  <a href="charts.html">Intelligence Lab</a>
+  <a href="strategy.html">Strategy & Takeaways</a>
+  <a href="finance.html" class="active">Finance Tracker</a>
+  <a href="help.html">Help</a>
+</div>
+
+<div class="main-content" id="mainContent">
+  <div class="top-actions"><button class="theme-toggle" id="themeToggle">Light Mode</button></div>
+  <section class="hero">
+    <div class="hero-card">
+      <div class="kicker">Event Finance / Cost Control / Per-Member Budgeting</div>
+      <h1>Track event spending with the same intelligence layer as the rest of the dashboard.</h1>
+      <p>This finance workspace combines year-based CSV imports with live manual cost entry so officers can see total spend, covered amounts, net chapter exposure, and event-level cost per member in one place.</p>
+      <div class="status-line" id="financeStatus"></div>
+    </div>
+    <div class="hero-card">
+      <div class="section-head"><h2>Finance Filters</h2><p>Scope spending by school year and event type.</p></div>
+      <div class="feature-grid">
+        <div class="filter-group"><label for="financeYear">Year Scope</label><select id="financeYear"><option value="all">All Years</option></select></div>
+        <div class="filter-group"><label for="financeType">Event Type</label><select id="financeType"><option value="All">All Types</option></select></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="metrics-grid" id="financeMetrics"></section>
+
+  <section class="lab-grid" style="margin-top:22px;">
+    <div class="sim-card">
+      <div class="section-head"><h2>Live Cost Builder</h2><p>Add event expenses with plus-button line items.</p></div>
+      <div class="feature-grid">
+        <div class="filter-group"><label for="financeEventSelect">Event</label><select id="financeEventSelect"><option value="">Select an event</option><option value="custom">Custom event</option></select></div>
+        <div class="filter-group"><label for="draftMemberCount">Member Count</label><input id="draftMemberCount" type="number" min="0" placeholder="Auto-fills when possible"></div>
+        <div class="filter-group"><label for="draftFundingSource">Funding Source</label><input id="draftFundingSource" type="text" placeholder="Chapter dues, sponsor, school, etc."></div>
+        <div class="filter-group"><label for="draftEventType">Event Type</label><input id="draftEventType" type="text" placeholder="Only needed for custom events"></div>
+      </div>
+      <div class="feature-grid" id="customEventFields" style="display:none; margin-top:14px;">
+        <div class="filter-group"><label for="draftCustomName">Custom Event Name</label><input id="draftCustomName" type="text" placeholder="Enter event name"></div>
+        <div class="filter-group"><label for="draftCustomDate">Custom Event Date</label><input id="draftCustomDate" type="text" placeholder="MM/DD/YYYY"></div>
+      </div>
+      <div class="section-head" style="margin-top:18px;"><h3>Cost Line Items</h3><p>Use quantity + unit cost or enter a fixed total.</p></div>
+      <div id="draftLineItems" class="draft-items"></div>
+      <div class="top-actions" style="justify-content:flex-start; margin-top:14px; gap:10px;">
+        <button class="action" id="addLineItem">+ Add Cost Item</button>
+        <button class="action" id="saveFinanceEntry">Save Event Costs</button>
+        <button class="action" id="clearFinanceDraft">Clear Draft</button>
+      </div>
+      <div class="cards-grid" id="draftSummary" style="margin-top:18px;"></div>
+    </div>
+
+    <div class="sim-card">
+      <div class="section-head"><h2>Finance Recommendations</h2><p>How to use this system meaningfully inside FBLA.</p></div>
+      <div class="cards-grid" id="financeRecommendations"></div>
+      <div class="panel" style="margin-top:18px;">
+        <div class="section-label">Best Practice</div>
+        <p>For FBLA, a line-item event budget is stronger than only storing one total. It lets you separate food, travel, registration, supplies, and sponsor offsets so officers can see which costs are actually driving chapter spend.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="chart-grid" style="margin-top:22px;">
+    <div class="chart-shell"><div class="section-head"><h3>Net Cost by Event</h3><p>See which events are using the most chapter money</p></div><div class="canvas-wrap"><canvas id="financeByEventChart"></canvas></div></div>
+    <div class="chart-shell"><div class="section-head"><h3>Cost Category Breakdown</h3><p>Find the categories driving spending</p></div><div class="canvas-wrap small"><canvas id="financeByCategoryChart"></canvas></div></div>
+    <div class="chart-shell"><div class="section-head"><h3>Cost Per Member Trend</h3><p>Track efficiency across dated events</p></div><div class="canvas-wrap small"><canvas id="costPerMemberTrend"></canvas></div></div>
+    <div class="chart-shell"><div class="section-head"><h3>Gross vs Covered</h3><p>Understand true chapter exposure after offsets</p></div><div class="canvas-wrap small"><canvas id="coverageChart"></canvas></div></div>
+  </section>
+
+  <section class="split-grid" style="margin-top:22px;">
+    <div class="panel">
+      <div class="section-head"><h2>Event Finance Summary</h2><p>One row per event with net cost and per-member impact</p></div>
+      <div class="table-shell">
+        <table>
+          <thead><tr><th>Event</th><th>Type</th><th>Net Cost</th><th>Members</th><th>Cost / Member</th></tr></thead>
+          <tbody id="financeEventsBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="section-head"><h2>Recent Finance Entries</h2><p>Raw line items from CSV and manual entry</p></div>
+      <div class="table-shell">
+        <table>
+          <thead><tr><th>Date</th><th>Event</th><th>Category</th><th>Net Cost</th><th>Funding</th></tr></thead>
+          <tbody id="financeEntriesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

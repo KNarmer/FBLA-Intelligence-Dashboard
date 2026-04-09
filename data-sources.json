@@ -19,6 +19,12 @@
         "engagement.csv",
         "engagement25.csv",
         "engagement2025.csv"
+      ],
+      "finance": [
+        "finance.csv",
+        "finance25.csv",
+        "budget25.csv",
+        "costs25.csv"
       ]
     },
     {
@@ -31,6 +37,11 @@
       "engagement": [
         "engagement26.csv",
         "engagement2026.csv"
+      ],
+      "finance": [
+        "finance26.csv",
+        "budget26.csv",
+        "costs26.csv"
       ]
     }
   ]

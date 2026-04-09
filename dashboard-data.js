@@ -17,13 +17,15 @@
         yearKey: '2025',
         label: '2024-25',
         events: ['events.csv', 'events25.csv', 'events2025.csv'],
-        engagement: ['engagement.csv', 'engagement25.csv', 'engagement2025.csv']
+        engagement: ['engagement.csv', 'engagement25.csv', 'engagement2025.csv'],
+        finance: ['finance.csv', 'finance25.csv', 'budget25.csv', 'costs25.csv']
       },
       {
         yearKey: '2026',
         label: '2025-26',
         events: ['events26.csv', 'events2026.csv'],
-        engagement: ['engagement26.csv', 'engagement2026.csv']
+        engagement: ['engagement26.csv', 'engagement2026.csv'],
+        finance: ['finance26.csv', 'budget26.csv', 'costs26.csv']
       }
     ]
   };
@@ -186,6 +188,11 @@
     return Number.isNaN(numeric) ? 0 : numeric;
   }
 
+  function toCurrencyNumber(value) {
+    const numeric = Number(String(value || '').replace(/[$,]/g, '').trim());
+    return Number.isNaN(numeric) ? 0 : numeric;
+  }
+
   function deriveTimeBucket(rawTime) {
     const value = String(rawTime || '').trim();
     if (!value) return 'Unknown';
@@ -251,6 +258,67 @@
       _sourceYearKey: String(source.yearKey),
       _sourceLabel: source.label
     };
+  }
+
+  function normalizeFinance(record, source) {
+    const schoolYearEnd = parseSchoolYearEnd(record, source.yearKey);
+    const date = parseEventDate(record, schoolYearEnd);
+    const quantity = toNumber(record.Quantity || record.Units || record['Item Count']);
+    const unitCost = toCurrencyNumber(record['Unit Cost'] || record['Cost Per Unit'] || record['Per Member Cost']);
+    const totalCost = toCurrencyNumber(record['Total Cost'] || record.Amount || record.Cost) || (quantity * unitCost);
+    const coveredAmount = toCurrencyNumber(record['Covered Amount'] || record.Revenue || record.Sponsorship || record.Offset);
+    const memberCount = toNumber(record['Member Count'] || record.Attendance || record['Attendee Count']);
+
+    return {
+      ...record,
+      Category: record.Category || record['Cost Category'] || record['Expense Type'] || 'General',
+      FundingSource: record['Funding Source'] || record['Paid By'] || '',
+      Quantity: quantity,
+      UnitCost: unitCost,
+      TotalCost: totalCost,
+      CoveredAmount: coveredAmount,
+      NetCost: Math.max(totalCost - coveredAmount, 0),
+      MemberCount: memberCount,
+      SchoolYearEnd: schoolYearEnd,
+      _sourceYearKey: String(source.yearKey),
+      _sourceLabel: source.label,
+      _date: date,
+      _sortDate: date ? date.getTime() : Number.MAX_SAFE_INTEGER
+    };
+  }
+
+  function buildEventLookup(events) {
+    const lookup = new Map();
+    events.forEach(eventRecord => {
+      const name = String(eventRecord['Event Name'] || '').trim();
+      const date = String(eventRecord.Date || '').trim();
+      lookup.set(`${eventRecord._sourceYearKey}|||${name}|||${date}`, eventRecord);
+      if (!lookup.has(`${eventRecord._sourceYearKey}|||${name}`)) {
+        lookup.set(`${eventRecord._sourceYearKey}|||${name}`, eventRecord);
+      }
+    });
+    return lookup;
+  }
+
+  function computeFinanceMetrics(financeRows, events) {
+    const eventLookup = buildEventLookup(events);
+    return financeRows.map(row => {
+      const eventName = String(row['Event Name'] || '').trim();
+      const eventDate = String(row.Date || '').trim();
+      const matchedEvent = eventLookup.get(`${row._sourceYearKey}|||${eventName}|||${eventDate}`) || eventLookup.get(`${row._sourceYearKey}|||${eventName}`) || null;
+      const effectiveMembers = row.MemberCount || matchedEvent?.Attendance || 0;
+
+      return {
+        ...row,
+        LinkedEventType: matchedEvent?.['Event Type'] || row['Event Type'] || 'Unassigned',
+        LinkedAttendance: matchedEvent?.Attendance || 0,
+        EffectiveMemberCount: effectiveMembers,
+        CostPerMember: effectiveMembers ? row.NetCost / effectiveMembers : 0,
+        GrossCostPerMember: effectiveMembers ? row.TotalCost / effectiveMembers : 0,
+        _eventKey: `${row._sourceYearKey}|||${eventName}|||${eventDate}`,
+        _eventLabel: eventName ? `${eventName}${eventDate ? ` (${eventDate})` : ''}` : 'Unassigned Cost Entry'
+      };
+    }).sort((a, b) => a._sortDate - b._sortDate);
   }
 
   function eventMatchesResponse(eventRecord, responseRecord) {
@@ -828,6 +896,100 @@
     ].map(goal => ({ ...goal, progress: goal.target ? clamp((goal.current / goal.target) * 100, 0, 100) : 0, remaining: Math.max(goal.target - goal.current, 0) }));
   }
 
+  function summarizeFinance(financeRows) {
+    if (!financeRows.length) {
+      return {
+        totalEntries: 0,
+        totalGrossCost: 0,
+        totalNetCost: 0,
+        totalCoveredAmount: 0,
+        totalMembers: 0,
+        avgNetCostPerMember: 0,
+        avgNetCostPerEvent: 0,
+        coveredShare: 0
+      };
+    }
+
+    const eventSummaries = buildFinanceEventSummary(financeRows);
+    const totalGrossCost = financeRows.reduce((sum, row) => sum + row.TotalCost, 0);
+    const totalNetCost = financeRows.reduce((sum, row) => sum + row.NetCost, 0);
+    const totalCoveredAmount = financeRows.reduce((sum, row) => sum + row.CoveredAmount, 0);
+    const totalMembers = eventSummaries.reduce((sum, row) => sum + row.memberCount, 0);
+
+    return {
+      totalEntries: financeRows.length,
+      totalGrossCost,
+      totalNetCost,
+      totalCoveredAmount,
+      totalMembers,
+      avgNetCostPerMember: totalMembers ? totalNetCost / totalMembers : 0,
+      avgNetCostPerEvent: eventSummaries.length ? totalNetCost / eventSummaries.length : 0,
+      coveredShare: totalGrossCost ? totalCoveredAmount / totalGrossCost : 0
+    };
+  }
+
+  function buildFinanceCategorySummary(financeRows) {
+    const grouped = {};
+    financeRows.forEach(row => {
+      const key = row.Category || 'General';
+      if (!grouped[key]) grouped[key] = { category: key, grossCost: 0, netCost: 0, coveredAmount: 0, count: 0 };
+      grouped[key].grossCost += row.TotalCost;
+      grouped[key].netCost += row.NetCost;
+      grouped[key].coveredAmount += row.CoveredAmount;
+      grouped[key].count += 1;
+    });
+
+    return Object.values(grouped).sort((a, b) => b.netCost - a.netCost);
+  }
+
+  function buildFinanceEventSummary(financeRows) {
+    const grouped = {};
+    financeRows.forEach(row => {
+      if (!grouped[row._eventKey]) {
+        grouped[row._eventKey] = {
+          eventKey: row._eventKey,
+          label: row._eventLabel,
+          yearKey: row._sourceYearKey,
+          yearLabel: row._sourceLabel,
+          sortDate: row._sortDate,
+          eventType: row.LinkedEventType,
+          memberCount: row.EffectiveMemberCount,
+          grossCost: 0,
+          netCost: 0,
+          coveredAmount: 0,
+          lineItems: 0
+        };
+      }
+
+      grouped[row._eventKey].grossCost += row.TotalCost;
+      grouped[row._eventKey].netCost += row.NetCost;
+      grouped[row._eventKey].coveredAmount += row.CoveredAmount;
+      grouped[row._eventKey].lineItems += 1;
+      grouped[row._eventKey].memberCount = Math.max(grouped[row._eventKey].memberCount, row.EffectiveMemberCount);
+    });
+
+    return Object.values(grouped).map(entry => ({
+      ...entry,
+      costPerMember: entry.memberCount ? entry.netCost / entry.memberCount : 0
+    })).sort((a, b) => a.sortDate - b.sortDate);
+  }
+
+  function buildFinanceRecommendations(financeRows) {
+    const summary = summarizeFinance(financeRows);
+    const categories = buildFinanceCategorySummary(financeRows);
+    const events = buildFinanceEventSummary(financeRows);
+    const highestCostEvent = [...events].sort((a, b) => b.netCost - a.netCost)[0];
+    const highestPerMemberEvent = [...events].filter(entry => entry.memberCount > 0).sort((a, b) => b.costPerMember - a.costPerMember)[0];
+    const topCategory = categories[0];
+
+    const recommendations = [];
+    if (topCategory) recommendations.push({ title: `Watch ${topCategory.category} spending`, detail: `${topCategory.category} is your largest finance category at $${topCategory.netCost.toFixed(2)} net.` });
+    if (highestCostEvent) recommendations.push({ title: `Review ${highestCostEvent.label}`, detail: `It is the highest-spend event at $${highestCostEvent.netCost.toFixed(2)} net across ${highestCostEvent.lineItems} line items.` });
+    if (highestPerMemberEvent) recommendations.push({ title: 'Use cost-per-member as your planning guardrail', detail: `${highestPerMemberEvent.label} is currently the most expensive per member at $${highestPerMemberEvent.costPerMember.toFixed(2)}.` });
+    recommendations.push({ title: 'Track gross and covered amounts separately', detail: `Your current covered share is ${(summary.coveredShare * 100).toFixed(0)}%, which helps you see true chapter exposure instead of only sticker price.` });
+    return recommendations.slice(0, 4);
+  }
+
   function buildABTest(events, options) {
     const groupA = events.filter(eventRecord => (!options.groupAType || options.groupAType === 'All' || eventRecord['Event Type'] === options.groupAType) && (!options.groupAMonth || options.groupAMonth === 'All' || eventRecord['Month Name'] === options.groupAMonth));
     const groupB = events.filter(eventRecord => (!options.groupBType || options.groupBType === 'All' || eventRecord['Event Type'] === options.groupBType) && (!options.groupBMonth || options.groupBMonth === 'All' || eventRecord['Month Name'] === options.groupBMonth));
@@ -884,25 +1046,30 @@
         yearKey: String(source.yearKey || source.year || ''),
         label: source.label || schoolYearLabelFromKey(source.yearKey || source.year || ''),
         events: source.events || source.eventsUrl || [],
-        engagement: source.engagement || source.engagementUrl || []
+        engagement: source.engagement || source.engagementUrl || [],
+        finance: source.finance || source.financeUrl || []
       };
 
       const eventsSource = await loadFirstAvailable(normalizedSource.events);
       if (!eventsSource || !eventsSource.rows.length) continue;
       const engagementSource = await loadFirstAvailable(normalizedSource.engagement);
+      const financeSource = await loadFirstAvailable(normalizedSource.finance);
       normalizedSource._eventsPath = eventsSource.path;
       normalizedSource._engagementPath = engagementSource ? engagementSource.path : '';
+      normalizedSource._financePath = financeSource ? financeSource.path : '';
 
       sourceResults.push({
         source: normalizedSource,
         events: eventsSource.rows.map(record => normalizeEvent(record, normalizedSource)),
-        engagement: (engagementSource?.rows || []).map(record => normalizeEngagement(record, normalizedSource))
+        engagement: (engagementSource?.rows || []).map(record => normalizeEngagement(record, normalizedSource)),
+        finance: (financeSource?.rows || []).map(record => normalizeFinance(record, normalizedSource))
       });
     }
 
     const events = sourceResults.flatMap(result => result.events);
     const engagement = sourceResults.flatMap(result => result.engagement);
     const computedEvents = computeMetrics(events, engagement);
+    const finance = computeFinanceMetrics(sourceResults.flatMap(result => result.finance), computedEvents);
 
     return {
       config,
@@ -911,12 +1078,15 @@
         label: result.source.label,
         eventsPath: result.source._eventsPath,
         engagementPath: result.source._engagementPath,
+        financePath: result.source._financePath,
         eventCount: result.events.length,
-        responseCount: result.engagement.length
+        responseCount: result.engagement.length,
+        financeCount: result.finance.length
       })),
       years: sourceResults.map(result => ({ yearKey: result.source.yearKey, label: result.source.label })),
       events: computedEvents,
       engagement,
+      finance,
       refreshIntervalMs: (config.refreshIntervalMinutes || DEFAULT_CONFIG.refreshIntervalMinutes) * 60 * 1000
     };
   }
@@ -944,6 +1114,11 @@
     buildWeeklyBrief,
     buildGoalTracking,
     buildScenarioPrediction,
-    buildABTest
+    buildABTest,
+    computeFinanceMetrics,
+    summarizeFinance,
+    buildFinanceCategorySummary,
+    buildFinanceEventSummary,
+    buildFinanceRecommendations
   };
 })();
