@@ -6,6 +6,7 @@
 
   const DEFAULT_CONFIG = {
     refreshIntervalMinutes: 5,
+    opportunitiesSources: ['opportunities.csv'],
     goals: {
       averageAttendance: 120,
       averageQualityScore: 78,
@@ -284,6 +285,25 @@
       _sourceLabel: source.label,
       _date: date,
       _sortDate: date ? date.getTime() : Number.MAX_SAFE_INTEGER
+    };
+  }
+
+  function normalizeOpportunity(record) {
+    return {
+      ...record,
+      Latitude: Number(record.Latitude || record.Lat || 0) || 0,
+      Longitude: Number(record.Longitude || record.Lng || 0) || 0,
+      Readiness: toNumber(record.Readiness || 0),
+      Reach: toNumber(record.Reach || 0),
+      CommunityImpact: toNumber(record.CommunityImpact || 0),
+      CareerExposure: toNumber(record.CareerExposure || 0),
+      LeadershipPotential: toNumber(record.LeadershipPotential || 0),
+      YouthFriendly: toNumber(record.YouthFriendly || 0),
+      GroupFriendly: toNumber(record.GroupFriendly || 0),
+      PublicEvents: toNumber(record.PublicEvents || 0),
+      LowCost: toNumber(record.LowCost || 0),
+      FocusTags: String(record.OpportunityFocus || '').split('|').map(item => item.trim()).filter(Boolean),
+      BestForTags: String(record['Best For'] || '').split('|').map(item => item.trim()).filter(Boolean)
     };
   }
 
@@ -1026,6 +1046,12 @@
     });
   }
 
+  async function loadOpportunityCatalog(configOverride) {
+    const config = configOverride || await loadConfig();
+    const source = await loadFirstAvailable(config.opportunitiesSources || DEFAULT_CONFIG.opportunitiesSources);
+    return source ? source.rows.map(normalizeOpportunity) : [];
+  }
+
   async function loadConfig() {
     const configured = await fetchJsonIfPresent('data-sources.json');
     if (!configured) return DEFAULT_CONFIG;
@@ -1099,6 +1125,7 @@
     sortFblaMonths,
     schoolYearLabelFromKey,
     loadAllData,
+    loadOpportunityCatalog,
     filterEvents,
     summarizeSelection,
     buildMonthlySeries,

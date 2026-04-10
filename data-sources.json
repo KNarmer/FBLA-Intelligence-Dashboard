@@ -1,5 +1,8 @@
 ﻿{
   "refreshIntervalMinutes": 5,
+  "opportunitiesSources": [
+    "opportunities.csv"
+  ],
   "goals": {
     "averageAttendance": 120,
     "averageQualityScore": 78,

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FBLA Proximity Impact Engine</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="dashboard-data.js" defer></script>
+<script src="ui-common.js" defer></script>
+<script src="opportunities-page.js" defer></script>
+</head>
+<body>
+<button class="sidebar-toggle" id="sidebarToggle">+</button>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-brand"><span>FBLA Command Center</span></div>
+  <a href="start.html">Executive Dashboard</a>
+  <a href="charts.html">Intelligence Lab</a>
+  <a href="strategy.html">Strategy & Takeaways</a>
+  <a href="finance.html">Finance Tracker</a>
+  <a href="opportunities.html" class="active">Proximity Impact Engine</a>
+  <a href="help.html">Help</a>
+</div>
+
+<div class="main-content" id="mainContent">
+  <div class="top-actions"><button class="theme-toggle" id="themeToggle">Light Mode</button></div>
+  <section class="hero">
+    <div class="hero-card">
+      <div class="kicker">Proximity Search / Collaboration Ranking / Local Opportunity Edge AI</div>
+      <h1>Rank nearby organizations by how likely they are to become strong CRHS FBLA collaborations.</h1>
+      <p>This built-in edge-AI module scores organizations by distance, goal fit, community impact, readiness, contact access, and how well similar event formats have historically performed for your chapter.</p>
+      <div class="status-line" id="opportunityStatus"></div>
+    </div>
+    <div class="hero-card">
+      <div class="section-head"><h2>Search Controls</h2><p>Search from Cinco Ranch High School or any address you type in.</p></div>
+      <div class="feature-grid">
+        <div class="filter-group">
+          <label for="originInput">Origin</label>
+          <input id="originInput" list="originOptions" placeholder="Cinco Ranch High School or 123 Main St, Katy, TX">
+          <datalist id="originOptions"></datalist>
+        </div>
+        <div class="filter-group"><label for="radiusInput">Radius Miles</label><input id="radiusInput" type="number" min="1" max="100" value="12"></div>
+        <div class="filter-group"><label for="goalMode">Goal Mode</label><select id="goalMode"><option value="community_service">Community Service</option><option value="career_exposure">Career Exposure</option><option value="leadership">Leadership</option><option value="networking">Networking</option><option value="chapter_visibility">Chapter Visibility</option></select></div>
+        <div class="filter-group"><label for="opportunityType">Organization Type</label><select id="opportunityType"><option value="All">All Types</option></select></div>
+        <div class="filter-group"><label for="viabilityFilter">Result Scope</label><select id="viabilityFilter"><option value="viable_only">Viable Leads Only</option><option value="all">All Ranked Results</option></select></div>
+      </div>
+      <div class="top-actions" style="justify-content:flex-start; margin-top:14px; gap:10px;">
+        <button class="action" id="runOpportunitySearch">Run Search</button>
+        <button class="action" id="resetOpportunitySearch">Reset to CRHS</button>
+      </div>
+      <div class="small-note" id="geocodeStatus" style="margin-top:12px;"></div>
+    </div>
+  </section>
+
+  <section class="metrics-grid" id="opportunityMetrics"></section>
+
+  <section class="split-grid" style="margin-top:22px;">
+    <div class="panel">
+      <div class="section-head"><h2>Officer Shortlist</h2><p>Top leads to act on first</p></div>
+      <div class="cards-grid" id="topOpportunityQueue"></div>
+    </div>
+    <div class="panel">
+      <div class="section-head"><h2>Scoring Inputs</h2><p>The most important metrics this engine needs</p></div>
+      <div class="cards-grid" id="metricInputsCards"></div>
+    </div>
+  </section>
+
+  <section class="chart-grid" style="margin-top:22px;">
+    <div class="chart-shell"><div class="section-head"><h3>Impact vs Distance</h3><p>Best nearby opportunities should rise toward the top-left</p></div><div class="canvas-wrap"><canvas id="impactScatter"></canvas></div></div>
+    <div class="chart-shell"><div class="section-head"><h3>Opportunity Focus Mix</h3><p>What kinds of partnerships are currently in range</p></div><div class="canvas-wrap small"><canvas id="focusMixChart"></canvas></div></div>
+  </section>
+
+  <section class="split-grid" style="margin-top:22px;">
+    <div class="panel">
+      <div class="section-head"><h2>Why the Score Works</h2><p>Impact score model for CRHS FBLA</p></div>
+      <div class="cards-grid" id="scoreModelCards"></div>
+    </div>
+    <div class="panel">
+      <div class="section-head"><h2>Upgrade Game Plan</h2><p>How to turn this into a stronger live engine</p></div>
+      <div class="cards-grid" id="upgradePlanCards"></div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:22px;">
+      <div class="section-head"><h2>Ranked Opportunity Results</h2><p>Nearby organizations, impact scores, event blueprints, action plans, and contacts</p></div>
+      <div class="opportunity-grid" id="opportunityList"></div>
+    </section>
+</div>
+</body>
+</html>
