@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FBLA Feedback Form</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="ui-common.js" defer></script>
+<style>
+.form-container {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 30px;
+  margin-top: 22px;
+}
+
+.form-embed {
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.form-embed iframe {
+  width: 100%;
+  height: 800px;
+  border: none;
+}
+
+.qr-section {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  height: fit-content;
+}
+
+.qr-section h3 {
+  margin-bottom: 16px;
+  color: #2c3e50;
+}
+
+.qr-code-container {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+#qrcode {
+  margin: 0 auto;
+  border: 4px solid #f8f9fa;
+  border-radius: 8px;
+}
+
+.qr-instructions {
+  font-size: 14px;
+  color: #6c757d;
+  line-height: 1.5;
+}
+
+.form-url {
+  background: #f8f9fa;
+  padding: 12px;
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 12px;
+  word-break: break-all;
+  margin-top: 16px;
+}
+
+.copy-button {
+  background: #007bff;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-top: 12px;
+  font-size: 14px;
+  transition: background 0.3s;
+}
+
+.copy-button:hover {
+  background: #0056b3;
+}
+
+.copy-button.copied {
+  background: #28a745;
+}
+
+@media (max-width: 768px) {
+  .form-container {
+    grid-template-columns: 1fr;
+  }
+  
+  .form-embed iframe {
+    height: 600px;
+  }
+}
+</style>
+</head>
+<body>
+<button class="sidebar-toggle" id="sidebarToggle">></button>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-brand"><span>FBLA Command Center</span></div>
+  <a href="start.html">Executive Dashboard</a>
+  <a href="charts.html">Intelligence Lab</a>
+  <a href="strategy.html">Strategy & Takeaways</a>
+  <a href="finance.html">Finance Tracker</a>
+  <a href="opportunities.html">Proximity Impact Engine</a>
+  <a href="form.html" class="active">Feedback Form</a>
+  <a href="help.html">Help</a>
+</div>
+
+<div class="main-content" id="mainContent">
+  <div class="top-actions"><button class="theme-toggle" id="themeToggle">Light Mode</button></div>
+  
+  <section class="hero">
+    <div class="hero-card">
+      <div class="kicker">Chapter Feedback Collection</div>
+      <h1>FBLA Event Feedback Form</h1>
+      <p>Share your insights and help improve our chapter events. Your feedback drives data-driven decisions and enhances member experience.</p>
+    </div>
+  </section>
+
+  <div class="form-container">
+    <div class="form-embed">
+      <iframe 
+        src="https://docs.google.com/forms/d/e/1FAIpQLSf19mCX3Qyaf1sjFYBbc-0qB4G-JBgv391OhoSLonffnHo/viewform?embedded=true"
+        frameborder="0"
+        marginheight="0"
+        marginwidth="0"
+        loading="lazy">
+        Loading form...
+      </iframe>
+    </div>
+    
+    <div class="qr-section">
+      <h3>Quick Access QR Code</h3>
+      <div class="qr-code-container">
+        <div id="qrcode"></div>
+      </div>
+      <div class="qr-instructions">
+        <p><strong>Scan to open form on mobile</strong></p>
+        <p>Point your phone camera at this QR code to quickly access the feedback form on your mobile device.</p>
+      </div>
+      <div class="form-url" id="formUrl">
+        https://docs.google.com/forms/d/19mCX3Qyaf1sjFYBbc-0qB4G-JBgv391OhoSLonffnHo
+      </div>
+      <button class="copy-button" id="copyUrl" onclick="copyFormUrl()">Copy Form URL</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function generateQRCode() {
+  const formUrl = "https://docs.google.com/forms/d/19mCX3Qyaf1sjFYBbc-0qB4G-JBgv391OhoSLonffnHo";
+  
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(formUrl);
+    qr.make();
+    
+    const qrContainer = document.getElementById('qrcode');
+    qrContainer.innerHTML = qr.createImgTag(5, 0);
+  } catch (error) {
+    console.error('Error generating QR code:', error);
+    document.getElementById('qrcode').innerHTML = '<p>QR code generation failed</p>';
+  }
+}
+
+function copyFormUrl() {
+  const formUrl = "https://docs.google.com/forms/d/19mCX3Qyaf1sjFYBbc-0qB4G-JBgv391OhoSLonffnHo";
+  const copyButton = document.getElementById('copyUrl');
+  
+  navigator.clipboard.writeText(formUrl).then(function() {
+    copyButton.textContent = 'URL Copied!';
+    copyButton.classList.add('copied');
+    
+    setTimeout(function() {
+      copyButton.textContent = 'Copy Form URL';
+      copyButton.classList.remove('copied');
+    }, 2000);
+  }).catch(function(err) {
+    console.error('Failed to copy URL: ', err);
+    
+    // Fallback for older browsers
+    const textArea = document.createElement('textarea');
+    textArea.value = formUrl;
+    document.body.appendChild(textArea);
+    textArea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textArea);
+    
+    copyButton.textContent = 'URL Copied!';
+    copyButton.classList.add('copied');
+    
+    setTimeout(function() {
+      copyButton.textContent = 'Copy Form URL';
+      copyButton.classList.remove('copied');
+    }, 2000);
+  });
+}
+
+// Initialize QR code when page loads
+document.addEventListener('DOMContentLoaded', function() {
+  generateQRCode();
+});
+</script>
+</body>
+</html>
