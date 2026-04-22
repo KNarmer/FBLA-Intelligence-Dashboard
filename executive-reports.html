@@ -10,6 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="dashboard-data.js" defer></script>
 <script src="ui-common.js" defer></script>
+<script src="executive-reports.js" defer></script>
 <style>
 .reports-container {
   display: grid;
@@ -39,6 +40,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   margin-bottom: 20px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
@@ -59,6 +61,8 @@
 .export-buttons {
   display: flex;
   gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .btn-export {
@@ -203,15 +207,15 @@
 }
 
 @media print {
-  .sidebar, .top-actions, .export-buttons {
+  .sidebar, .top-actions, .report-controls, .export-buttons, .sidebar-toggle {
     display: none !important;
   }
-  
+
   .main-content {
     margin: 0 !important;
     padding: 20px !important;
   }
-  
+
   .report-section {
     break-inside: avoid;
     page-break-inside: avoid;
@@ -243,7 +247,7 @@
 </style>
 </head>
 <body>
-<button class="sidebar-toggle" id="sidebarToggle">></button>
+<button class="sidebar-toggle" id="sidebarToggle">☰</button>
 <div class="sidebar" id="sidebar">
   <div class="sidebar-brand"><span>FBLA Command Center</span></div>
   <a href="start.html">Executive Dashboard</a>
@@ -260,12 +264,13 @@
   <div class="top-actions">
     <button class="theme-toggle" id="themeToggle">Light Mode</button>
   </div>
-  
+
   <section class="hero">
     <div class="hero-card">
       <div class="kicker">Executive Intelligence Suite</div>
       <h1>Automated Chapter Reports</h1>
       <p>Comprehensive analytics and insights for officer meetings, chapter reviews, and strategic planning sessions.</p>
+      <div class="status-line" id="reportStatus"></div>
     </div>
   </section>
 
@@ -289,6 +294,14 @@
         <option value="engagement">Member Engagement</option>
       </select>
     </div>
+    <div class="filter-group" id="customDateGroup" style="display:none;">
+      <label for="customStartDate">Custom Start</label>
+      <input id="customStartDate" type="date">
+    </div>
+    <div class="filter-group" id="customDateEndGroup" style="display:none;">
+      <label for="customEndDate">Custom End</label>
+      <input id="customEndDate" type="date">
+    </div>
     <button class="action" id="generateReport">Generate Report</button>
   </div>
 
@@ -299,218 +312,5 @@
     </div>
   </div>
 </div>
-
-<script>
-document.getElementById('reportPeriod').addEventListener('change', function() {
-  const customGroup = document.getElementById('customDateGroup');
-  const customEndGroup = document.getElementById('customDateEndGroup');
-  
-  if (this.value === 'custom') {
-    customGroup.style.display = 'block';
-    customEndGroup.style.display = 'block';
-  } else {
-    customGroup.style.display = 'none';
-    customEndGroup.style.display = 'none';
-  }
-});
-
-document.getElementById('generateReport').addEventListener('click', function() {
-  const period = document.getElementById('reportPeriod').value;
-  const reportType = document.getElementById('reportType').value;
-  
-  // Show loading state
-  document.getElementById('reportsContainer').innerHTML = `
-    <div class="loading">
-      <div class="spinner"></div>
-      <span>Generating executive report...</span>
-    </div>
-  `;
-  
-  // Simulate report generation
-  setTimeout(() => {
-    generateExecutiveReport(period, reportType);
-  }, 1500);
-});
-
-function generateExecutiveReport(period, type) {
-  const container = document.getElementById('reportsContainer');
-  const periodText = getPeriodText(period);
-  
-  container.innerHTML = `
-    <div class="report-section" id="reportContent">
-      <div class="report-header">
-        <div>
-          <div class="report-title">FBLA Chapter Executive Report</div>
-          <div class="report-period">${periodText}</div>
-        </div>
-        <div class="export-buttons">
-          <button class="btn-export pdf" onclick="exportToPDF()">Export PDF</button>
-          <button class="btn-export" onclick="exportToExcel()">Export Excel</button>
-          <button class="btn-export" onclick="emailReport()">Email Report</button>
-        </div>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-value">156</div>
-          <div class="kpi-label">Total Attendance</div>
-          <div class="kpi-change positive">+12% vs last period</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-value">82%</div>
-          <div class="kpi-label">Avg Quality Score</div>
-          <div class="kpi-change positive">+5% vs last period</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-value">78%</div>
-          <div class="kpi-label">Retention Rate</div>
-          <div class="kpi-change negative">-3% vs last period</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-value">$2,450</div>
-          <div class="kpi-label">Total Revenue</div>
-          <div class="kpi-change positive">+18% vs last period</div>
-        </div>
-      </div>
-
-      <div class="chart-container">
-        <canvas id="performanceChart"></canvas>
-      </div>
-
-      <h3 style="margin-bottom: 16px;">Key Insights</h3>
-      <ul class="insights-list">
-        <li class="insight-item">
-          <div class="insight-title">Attendance Momentum Strong</div>
-          <div class="insight-description">Chapter events show consistent 15%+ growth in attendance over the past 3 months, indicating successful outreach strategies.</div>
-        </li>
-        <li class="insight-item">
-          <div class="insight-title">Quality Improvement Plateau</div>
-          <div class="insight-description">While quality scores remain high (82%), growth has slowed. Consider introducing new event formats to maintain engagement.</div>
-        </li>
-        <li class="insight-item">
-          <div class="insight-title">Retention Concern Identified</div>
-          <div class="insight-description">3% drop in retention rate requires immediate attention. Focus on member follow-up and community building initiatives.</div>
-        </li>
-      </ul>
-
-      <h3 style="margin: 32px 0 16px 0;">Strategic Recommendations</h3>
-      <div class="recommendations-grid">
-        <div class="recommendation-card">
-          <div class="recommendation-priority priority-high">HIGH PRIORITY</div>
-          <div class="insight-title">Implement Member Retention Program</div>
-          <div class="insight-description">Create structured follow-up system for new members with mentorship pairing and check-in schedule.</div>
-        </div>
-        <div class="recommendation-card">
-          <div class="recommendation-priority priority-medium">MEDIUM PRIORITY</div>
-          <div class="insight-title">Diversify Event Portfolio</div>
-          <div class="insight-description">Introduce 2-3 new event formats next semester to maintain quality growth and member interest.</div>
-        </div>
-        <div class="recommendation-card">
-          <div class="recommendation-priority priority-low">LOW PRIORITY</div>
-          <div class="insight-title">Expand Digital Presence</div>
-          <div class="insight-description">Develop social media strategy to increase event promotion reach and member engagement.</div>
-        </div>
-      </div>
-    </div>
-  `;
-  
-  // Initialize chart
-  initializePerformanceChart();
-}
-
-function getPeriodText(period) {
-  const now = new Date();
-  switch(period) {
-    case 'current':
-      return now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    case 'quarter':
-      return `Q${Math.ceil((now.getMonth() + 1) / 3)} ${now.getFullYear()}`;
-    case 'semester':
-      return now.getMonth() >= 8 ? 'Fall Semester' : 'Spring Semester';
-    case 'year':
-      return `${now.getFullYear()}-${String(now.getFullYear() + 1).slice(-2)}`;
-    default:
-      return 'Custom Period';
-  }
-}
-
-function initializePerformanceChart() {
-  const ctx = document.getElementById('performanceChart');
-  if (!ctx) return;
-  
-  new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: ['Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb'],
-      datasets: [{
-        label: 'Attendance',
-        data: [120, 135, 142, 138, 156, 165],
-        borderColor: '#003da5',
-        backgroundColor: 'rgba(0, 61, 165, 0.1)',
-        tension: 0.4
-      }, {
-        label: 'Quality Score',
-        data: [75, 78, 80, 79, 82, 85],
-        borderColor: '#0a8754',
-        backgroundColor: 'rgba(10, 135, 84, 0.1)',
-        tension: 0.4
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        title: {
-          display: true,
-          text: 'Performance Trends'
-        }
-      },
-      scales: {
-        y: {
-          beginAtZero: true
-        }
-      }
-    }
-  });
-}
-
-function exportToPDF() {
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF();
-  
-  // Add title
-  doc.setFontSize(20);
-  doc.text('FBLA Chapter Executive Report', 20, 20);
-  
-  // Add date
-  doc.setFontSize(12);
-  doc.text(`Generated: ${new Date().toLocaleDateString()}`, 20, 30);
-  
-  // Add KPIs
-  doc.text('Key Performance Indicators:', 20, 50);
-  doc.text('Total Attendance: 156 (+12% vs last period)', 30, 60);
-  doc.text('Average Quality Score: 82% (+5% vs last period)', 30, 70);
-  doc.text('Retention Rate: 78% (-3% vs last period)', 30, 80);
-  doc.text('Total Revenue: $2,450 (+18% vs last period)', 30, 90);
-  
-  // Save the PDF
-  doc.save('fbla-executive-report.pdf');
-}
-
-function exportToExcel() {
-  alert('Excel export would be implemented with a library like SheetJS');
-}
-
-function emailReport() {
-  alert('Email functionality would integrate with your email service provider');
-}
-
-// Generate initial report on page load
-document.addEventListener('DOMContentLoaded', function() {
-  setTimeout(() => {
-    generateExecutiveReport('current', 'comprehensive');
-  }, 1000);
-});
-</script>
 </body>
 </html>
