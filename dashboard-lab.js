@@ -270,12 +270,3 @@ async function initializeLab() {
 }
 
 initializeLab();
-
-const labSidebar = document.getElementById('sidebar');
-const labSidebarToggle = document.getElementById('sidebarToggle');
-const labMainContent = document.getElementById('mainContent');
-labSidebarToggle.onclick = () => {
-  labSidebar.classList.toggle('collapsed');
-  labMainContent.classList.toggle('expanded');
-  labSidebarToggle.textContent = labSidebar.classList.contains('collapsed') ? '☰' : '✕';
-};

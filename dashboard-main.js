@@ -173,6 +173,221 @@ function renderRecommendations(events) {
   document.getElementById('recommendationList').innerHTML = FBLA.buildRecommendations(events).map(item => `<div class="insight-card"><div class="section-label">${item.title}</div><p>${item.detail}</p></div>`).join('');
 }
 
+function renderOfficerCommandGrid() {
+  const sections = [
+    {
+      id: 'president-tools',
+      title: 'President',
+      summary: 'Lead agendas, district communication, volunteer coordination, and chapter execution from one command lane.',
+      features: [
+        'Executive Dashboard for chapter pulse, risk alerts, and goal tracking',
+        'Executive Reports for the Local Chapter Business Report and district-ready summaries',
+        'Volunteer campaign tracker for Fish Camp, Open House, and 8th Grade Parent Night',
+        'Officer accountability checklist for adviser check-ins and officer follow-through',
+        'Meeting agenda builder for Monday officer meetings and General Meetings',
+        'Business partner pipeline for Chamber, Rotary, boosters, and parent volunteers'
+      ],
+      links: [
+        { href: 'start.html', label: 'Open Executive Dashboard' },
+        { href: 'executive-reports.html', label: 'Open Executive Reports' },
+        { href: 'strategy.html', label: 'Open Strategy & Takeaways' }
+      ]
+    },
+    {
+      id: 'executive-vp-tools',
+      title: 'Executive VP',
+      summary: 'Run recognition, awards, committees, workshop planning, and chapter-wide special programs.',
+      features: [
+        'Awards pipeline for Champion Chapter, Vernon Payne, and recognition milestones',
+        'Dinner and installation program planner',
+        'Freshman Ambassador oversight tracker and mentoring notes',
+        'FBLA Week and chapter charity planning workspace',
+        'Workshop idea backlog with monthly presentation prompts',
+        'Committee and speaker coordination board for general meetings'
+      ],
+      links: [
+        { href: 'strategy.html', label: 'Open Strategy & Takeaways' },
+        { href: 'executive-reports.html', label: 'Open Executive Reports' }
+      ]
+    },
+    {
+      id: 'community-service-tools',
+      title: 'Community Service',
+      summary: 'Organize service events, signups, reminder outreach, and impact-first partner selection.',
+      features: [
+        'Proximity Impact Engine for local service lead discovery',
+        'Service opportunity shortlist ranked by distance, fit, and readiness',
+        'Signup and attendance operations for service-day check-in',
+        'Two-day reminder workflow for interested members',
+        'Points verification support for community service credit',
+        'Chapter Handbook project planning support'
+      ],
+      links: [
+        { href: 'opportunities.html', label: 'Open Proximity Impact Engine' }
+      ]
+    },
+    {
+      id: 'membership-tools',
+      title: 'Membership',
+      summary: 'Support recruiting, sign-ins, outreach, recognition, and member feedback collection.',
+      features: [
+        'Feedback Form for post-event response collection',
+        'Recruitment campaign tracker for Fish Camp and recruiting pushes',
+        'Membership spreadsheet and contact readiness workflow',
+        'Paid-event attendee list support',
+        'Birthday and top-recruiter recognition planning',
+        'T-shirt distribution and onboarding checklist'
+      ],
+      links: [
+        { href: 'form.html', label: 'Open Feedback Form' },
+        { href: 'start.html', label: 'Open Executive Dashboard' }
+      ]
+    },
+    {
+      id: 'socials-tools',
+      title: 'Socials',
+      summary: 'Plan member socials, officer socials, chapter dinners, and inter-chapter events with clearer timing data.',
+      features: [
+        'Social calendar tracker for Member, Christmas, Easter, and officer socials',
+        'Food, drink, and door-prize planning checklist',
+        'Cross-chapter event planning lane',
+        'Timing insights from Intelligence Lab to choose stronger event windows',
+        'Budget visibility with Treasurer-facing handoff support'
+      ],
+      links: [
+        { href: 'charts.html', label: 'Open Intelligence Lab' },
+        { href: 'finance.html', label: 'Open Finance Tracker' }
+      ]
+    },
+    {
+      id: 'historian-tools',
+      title: 'Historian',
+      summary: 'Keep media, scrapbook inputs, apparel tasks, and display materials organized around chapter events.',
+      features: [
+        'Photo capture checklist tied to every major event',
+        'Scrapbook source library for state submission prep',
+        'T-shirt design and vendor ordering tracker',
+        'Bulletin board, FBLA table, and Rotunda display refresh queue',
+        'Social content prompt list for Instagram and Facebook',
+        'Shared media collection support for articles and reports'
+      ],
+      links: [
+        { href: 'executive-reports.html', label: 'Open Executive Reports' },
+        { href: 'help.html', label: 'Open Help' }
+      ]
+    },
+    {
+      id: 'treasurer-tools',
+      title: 'Treasurer',
+      summary: 'Track deposits, receipts, net event costs, and chapter exposure with event-level detail.',
+      features: [
+        'Finance Tracker for weekly counting, receipts, and deposit support',
+        'Gross vs covered amount visibility for every event',
+        'Cost-per-member and category breakdown analysis',
+        'Financial section support for the Local Chapter Business Report',
+        'School Store handoff visibility for after-school assistance'
+      ],
+      links: [
+        { href: 'finance.html', label: 'Open Finance Tracker' },
+        { href: 'executive-reports.html', label: 'Open Executive Reports' }
+      ]
+    },
+    {
+      id: 'secretary-tools',
+      title: 'Secretary',
+      summary: 'Protect the chapter record: points, minutes, sign-ins, agendas, and member awards.',
+      features: [
+        'Points tracking support and reward planning',
+        'Member of the Month workflow',
+        'Meeting minutes and agenda archive checklist',
+        'Binder-ready sign-in sheet workflow for meetings, socials, service, and School Store',
+        'Business report support through structured records'
+      ],
+      links: [
+        { href: 'executive-reports.html', label: 'Open Executive Reports' },
+        { href: 'help.html', label: 'Open Help' }
+      ]
+    },
+    {
+      id: 'public-relations-tools',
+      title: 'Public Relations',
+      summary: 'Coordinate visibility, flyers, reminders, thank-you correspondence, and meeting setup execution.',
+      features: [
+        'Flyer release cadence and approval checklist',
+        'General meeting banner and room setup tracker',
+        'Door-prize and correspondence planner',
+        'Calling committee coordination support',
+        'Visibility campaign ideas informed by event performance data'
+      ],
+      links: [
+        { href: 'strategy.html', label: 'Open Strategy & Takeaways' },
+        { href: 'help.html', label: 'Open Help' }
+      ]
+    },
+    {
+      id: 'reporter-tools',
+      title: 'Reporter',
+      summary: 'Turn chapter activity into newsletters, articles, and recruitment storytelling.',
+      features: [
+        'Twice-monthly newsletter cadence support',
+        'Article sourcing checklist for Texan, Cougar News, and outside publications',
+        'Publicity idea queue backed by chapter performance highlights',
+        'Photo handoff coordination with Historian'
+      ],
+      links: [
+        { href: 'executive-reports.html', label: 'Open Executive Reports' },
+        { href: 'start.html', label: 'Open Executive Dashboard' }
+      ]
+    },
+    {
+      id: 'school-store-tools',
+      title: 'School Store',
+      summary: 'Coordinate volunteers, store coverage, and operating support with cleaner visibility.',
+      features: [
+        'Volunteer schedule planner for officers and Freshman Ambassadors',
+        'Store shift records and after-school assistance tracking',
+        'Inventory, deposits, and sales coordination handoff with Treasurer'
+      ],
+      links: [
+        { href: 'finance.html', label: 'Open Finance Tracker' }
+      ]
+    },
+    {
+      id: 'freshman-ambassador-tools',
+      title: 'Freshman Ambassadors',
+      summary: 'Create a clear officer-training lane for outreach, event support, and FBLA Week execution.',
+      features: [
+        'Mentorship and officer-training support',
+        'Contact workflow for member outreach',
+        'General meeting greeter and agenda handout checklist',
+        'Event support tracker for workshops, district, and state events',
+        'FBLA Week planning handoff with Executive VP'
+      ],
+      links: [
+        { href: 'strategy.html', label: 'Open Strategy & Takeaways' },
+        { href: 'start.html#executive-vp-tools', label: 'Jump to Executive VP' }
+      ]
+    }
+  ];
+
+  const container = document.getElementById('officerCommandGrid');
+  if (!container) return;
+
+  container.innerHTML = sections.map(section => `
+    <article class="officer-card" id="${section.id}">
+      <div class="section-label">Officer Position</div>
+      <div class="metric-value">${section.title}</div>
+      <p>${section.summary}</p>
+      <ul>
+        ${section.features.map(feature => `<li>${feature}</li>`).join('')}
+      </ul>
+      <div class="officer-link-row">
+        ${section.links.map(link => `<a class="officer-link" href="${link.href}">${link.label}</a>`).join('')}
+      </div>
+    </article>
+  `).join('');
+}
+
 function renderBestWorst(events) {
   const insights = FBLA.buildEventInsights(events);
   document.getElementById('bestWorst').innerHTML = `
@@ -292,6 +507,7 @@ function renderAll() {
   renderCharts(events);
   renderRecommendations(events);
   renderBestWorst(events);
+  renderOfficerCommandGrid();
   renderEventLibrary(events);
 }
 
@@ -330,11 +546,3 @@ async function initializeDashboard() {
 initializeDashboard();
 
 document.getElementById('modalClose').onclick = () => { document.getElementById('eventModal').style.display = 'none'; };
-const sidebar = document.getElementById('sidebar');
-const sidebarToggle = document.getElementById('sidebarToggle');
-const mainContent = document.getElementById('mainContent');
-sidebarToggle.onclick = () => {
-  sidebar.classList.toggle('collapsed');
-  mainContent.classList.toggle('expanded');
-  sidebarToggle.textContent = sidebar.classList.contains('collapsed') ? '☰' : '✕';
-};

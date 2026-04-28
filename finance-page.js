@@ -324,12 +324,3 @@ async function initializeFinancePage() {
 }
 
 initializeFinancePage();
-
-const financeSidebar = document.getElementById('sidebar');
-const financeSidebarToggle = document.getElementById('sidebarToggle');
-const financeMainContent = document.getElementById('mainContent');
-financeSidebarToggle.onclick = () => {
-  financeSidebar.classList.toggle('collapsed');
-  financeMainContent.classList.toggle('expanded');
-  financeSidebarToggle.textContent = financeSidebar.classList.contains('collapsed') ? '+' : 'x';
-};

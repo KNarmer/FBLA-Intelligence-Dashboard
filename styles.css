@@ -45,7 +45,7 @@ body {
 }
 
 .sidebar {
-  width: 220px;
+  width: 258px;
   background: var(--accent);
   color: #ffffff;
   height: 100vh;
@@ -55,13 +55,14 @@ body {
   left: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
+  overflow-y: auto;
   box-shadow: 2px 0 10px rgba(0, 0, 0, 0.2);
   z-index: 1000;
   transition: transform 0.3s ease;
 }
 
-.sidebar.collapsed { transform: translateX(-220px); }
+.sidebar.collapsed { transform: translateX(-258px); }
 
 .sidebar-brand {
   position: absolute;
@@ -88,9 +89,24 @@ body {
   color: #ffffff;
 }
 
+.sidebar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebar-group-title {
+  padding: 8px 20px 2px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .sidebar a {
   color: #ffffff;
-  padding: 12px 20px;
+  padding: 10px 20px;
   text-decoration: none;
   font-weight: 500;
   border-left: 4px solid transparent;
@@ -129,7 +145,7 @@ body {
 }
 
 .main-content {
-  margin-left: 240px;
+  margin-left: 278px;
   padding: 20px;
   width: 100%;
   transition: margin-left 0.3s ease;
@@ -154,7 +170,8 @@ body {
 .chart-grid,
 .help-grid,
 .metrics-grid,
-.event-library {
+.event-library,
+.officer-grid {
   display: grid;
   gap: 20px;
 }
@@ -179,6 +196,7 @@ body {
 .chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .help-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .event-library { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.officer-grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 
 .hero-card,
 .panel,
@@ -191,7 +209,8 @@ body {
 .alert-card,
 .event-card,
 .sim-card,
-.help-card {
+.help-card,
+.officer-card {
   background: var(--panel);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -205,7 +224,8 @@ body {
 .filter-shell,
 .chart-shell,
 .help-card,
-.sim-card {
+.sim-card,
+.officer-card {
   padding: 20px;
 }
 
@@ -230,10 +250,46 @@ body {
 .insight-card p,
 .alert-card p,
 .event-card p,
+.officer-card p,
 ul {
   color: var(--muted);
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+
+.officer-card {
+  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-strong) 100%);
+}
+
+.officer-card ul,
+.help-card ul {
+  margin: 12px 0 0;
+  padding-left: 20px;
+}
+
+.officer-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.officer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--panel);
+  font-weight: 600;
+}
+
+.officer-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .kicker {

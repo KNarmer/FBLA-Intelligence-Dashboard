@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -8,17 +8,9 @@
 <script src="ui-common.js" defer></script>
 </head>
 <body>
-<button class="sidebar-toggle" id="sidebarToggle">☰</button>
+<button class="sidebar-toggle" id="sidebarToggle">+</button>
 <div class="sidebar" id="sidebar">
   <div class="sidebar-brand"><span>FBLA Command Center</span></div>
-  <a href="start.html">Executive Dashboard</a>
-  <a href="charts.html">Intelligence Lab</a>
-  <a href="strategy.html">Strategy & Takeaways</a>
-  <a href="finance.html">Finance Tracker</a>
-  <a href="opportunities.html">Proximity Impact Engine</a>
-  <a href="form.html">Feedback Form</a>
-  <a href="executive-reports.html">Executive Reports</a>
-  <a href="help.html" class="active">Help</a>
 </div>
 
 <div class="main-content" id="mainContent">
@@ -27,16 +19,18 @@
     <div class="hero-card">
       <div class="kicker">System Guide</div>
       <h1>How the FBLA edge-AI system works.</h1>
-      <p>This dashboard now combines analytics, forecasting, clustering, strategy recommendations, anonymous retention signals, and officer-ready summaries into one connected platform.</p>
+      <p>This dashboard now combines analytics, forecasting, clustering, strategy recommendations, anonymous retention signals, and officer-ready summaries into one connected platform organized by officer role.</p>
     </div>
     <div class="hero-card">
-      <div class="section-head"><h2>Navigation</h2><p>What each page is for</p></div>
+      <div class="section-head"><h2>Navigation</h2><p>General pages plus officer-position lanes</p></div>
       <div class="code-box">Executive Dashboard = fast leadership view
 Intelligence Lab = forecasting, simulation, A/B testing
 Strategy & Takeaways = weekly brief + planning notes
+Executive Reports = report-ready chapter summaries and exports
 Finance Tracker = expenses, event budgets, cost-per-member analysis
 Proximity Impact Engine = nearby partner search with impact scoring
-Help = formulas, concepts, setup guidance</div>
+Feedback Form = member response collection and recruiting feedback
+Help = formulas, concepts, setup guidance and officer feature map</div>
     </div>
   </section>
 
@@ -52,6 +46,7 @@ Help = formulas, concepts, setup guidance</div>
         <li>Goal tracking</li>
         <li>Risk alerts</li>
         <li>Best / worst event insights</li>
+        <li>Officer command grid by position</li>
         <li>Event intelligence library</li>
       </ul>
     </div>
@@ -59,7 +54,7 @@ Help = formulas, concepts, setup guidance</div>
     <div class="help-card">
       <h3>Intelligence Lab</h3>
       <ul>
-        <li>Scenario simulator for “what if we change X?”</li>
+        <li>Scenario simulator for what-if planning</li>
         <li>A/B testing for event formats</li>
         <li>Event clustering</li>
         <li>Monthly and seasonal trend analysis</li>
@@ -74,9 +69,20 @@ Help = formulas, concepts, setup guidance</div>
         <li>Officer-ready weekly brief</li>
         <li>Current strategy priorities</li>
         <li>Comment-theme intelligence</li>
+        <li>Awards, workshop, and committee planning prompts</li>
         <li>Fast planning takeaways without chart overload</li>
       </ul>
-      <p>This separate tab helps because strategy needs more reading space than the executive dashboard. The downside is one more navigation step, but the payoff is a much cleaner planning experience.</p>
+      <p>This separate tab helps because strategy needs more reading space than the executive dashboard. The payoff is a cleaner planning experience for presidents and executive officers.</p>
+    </div>
+
+    <div class="help-card">
+      <h3>Executive Reports</h3>
+      <ul>
+        <li>Local Chapter Business Report support</li>
+        <li>Officer-ready summary exports</li>
+        <li>Recognition, awards, and leadership briefing support</li>
+        <li>Shared report lane for President, Executive VP, Secretary, Historian, and Treasurer</li>
+      </ul>
     </div>
 
     <div class="help-card">
@@ -101,7 +107,90 @@ Help = formulas, concepts, setup guidance</div>
         <li>1-2 public contacts where available</li>
         <li>CSV-backed opportunity catalog that can later be upgraded to live feeds</li>
       </ul>
-      <p>The stronger long-term system is not just a directory. It is a chapter opportunity engine that tracks leads, ranks them, and eventually learns from which collaborations actually succeeded.</p>
+      <p>The stronger long-term system is not just a directory. It is a chapter opportunity engine that tracks leads, ranks them, and learns which collaborations actually work.</p>
+    </div>
+
+    <div class="help-card">
+      <h3>Membership Feedback Form</h3>
+      <ul>
+        <li>QR code sharing for quick event feedback</li>
+        <li>Recruitment and experience pulse-check support</li>
+        <li>Easy handoff for sign-ins, paid-event follow-up, and onboarding questions</li>
+        <li>Useful for membership officers tracking first-time interest and return intent</li>
+      </ul>
+    </div>
+
+    <div class="help-card">
+      <h3>President Lane</h3>
+      <ul>
+        <li>Agenda planning for officer and general meetings</li>
+        <li>Volunteer operations for Fish Camp, Open House, and 8th Grade Parent Night</li>
+        <li>District communication and business partner outreach support</li>
+        <li>Officer accountability and chapter goal monitoring</li>
+        <li>Officer of the Month and chapter accomplishment tracking</li>
+      </ul>
+    </div>
+
+    <div class="help-card">
+      <h3>Executive VP Lane</h3>
+      <ul>
+        <li>Awards and chapter recognition planning</li>
+        <li>Installation Dinner and End of Year Dinner script support</li>
+        <li>Freshman Ambassador mentoring visibility</li>
+        <li>Chapter charity and workshop planning prompts</li>
+        <li>Speaker, committee, and special-program coordination</li>
+      </ul>
+    </div>
+
+    <div class="help-card">
+      <h3>Historian Lane</h3>
+      <ul>
+        <li>Scrapbook source collection for state</li>
+        <li>Photo and media capture workflow for every event</li>
+        <li>T-shirt design and approved-vendor ordering tracker</li>
+        <li>Bulletin board, display case, and FBLA table upkeep prompts</li>
+        <li>Social media content sourcing support</li>
+      </ul>
+    </div>
+
+    <div class="help-card">
+      <h3>Socials Lane</h3>
+      <ul>
+        <li>Member and officer social planning support</li>
+        <li>Food, drink, and door-prize prep checklist</li>
+        <li>Cross-chapter event coordination ideas</li>
+        <li>Timing insights from the Intelligence Lab for better turnout</li>
+      </ul>
+    </div>
+
+    <div class="help-card">
+      <h3>Secretary Lane</h3>
+      <ul>
+        <li>Points tracking and reward setup ideas</li>
+        <li>Member of the Month tracking support</li>
+        <li>Minutes, agendas, and sign-in archive workflow</li>
+        <li>Business report documentation support</li>
+      </ul>
+    </div>
+
+    <div class="help-card">
+      <h3>Public Relations and Reporter</h3>
+      <ul>
+        <li>Flyer production, posting, and meeting-promotion support</li>
+        <li>Newsletter and article planning prompts</li>
+        <li>Thank-you letter and correspondence readiness</li>
+        <li>Recruitment publicity backed by performance insights</li>
+      </ul>
+    </div>
+
+    <div class="help-card">
+      <h3>School Store and Freshman Ambassadors</h3>
+      <ul>
+        <li>Volunteer scheduling support for store coverage</li>
+        <li>Record-keeping prompts for shifts and store help</li>
+        <li>Officer-in-training workflow for outreach and event support</li>
+        <li>FBLA Week planning visibility and general meeting support</li>
+      </ul>
     </div>
 
     <div class="help-card">
@@ -118,83 +207,24 @@ Help = formulas, concepts, setup guidance</div>
     </div>
 
     <div class="help-card">
-      <h3>Duplicate Event Names</h3>
-      <p>Repeated events like “General Meeting” are kept distinct by date and year. Event cards, modal lookups, and local event IDs use name + date + year together so those recurring events stay correctly separated.</p>
-    </div>
-
-    <div class="help-card">
-      <h3>Forecasting Model</h3>
-      <p>The predicted attendance engine blends:</p>
+      <h3>Forecasting and Opportunity Models</h3>
       <ul>
-        <li>same event type history</li>
-        <li>same FBLA month</li>
-        <li>same season</li>
-        <li>same weekday</li>
-        <li>same time bucket when available</li>
-        <li>recent chapter momentum</li>
+        <li>Attendance forecasts blend event type, month, season, weekday, time bucket, and recent momentum</li>
+        <li>Opportunity rankings blend distance, goal alignment, impact, readiness, contact access, and chapter history</li>
+        <li>Repeated event names stay distinct by name + date + year</li>
       </ul>
     </div>
 
     <div class="help-card">
-      <h3>Opportunity Impact Model</h3>
-      <p>The proximity engine currently ranks leads using:</p>
+      <h3>AI Comment Themes and Live Data</h3>
       <ul>
-        <li>distance from your selected origin</li>
-        <li>alignment with your chosen chapter goal</li>
-        <li>community or career impact potential</li>
-        <li>collaboration readiness and accessibility</li>
-        <li>contact availability and outreach readiness</li>
-        <li>historical CRHS FBLA performance for similar event types</li>
-      </ul>
-      <p>This makes it more useful than a plain nearby-search list because the ranking is partially personalized to your chapter’s own event performance.</p>
-    </div>
-
-    <div class="help-card">
-      <h3>AI Comment Themes</h3>
-      <p>Comments are classified locally into themes such as:</p>
-      <ul>
-        <li>Belonging</li>
-        <li>Energy</li>
-        <li>Timing</li>
-        <li>Logistics</li>
-        <li>Communication</li>
-        <li>Leadership</li>
-        <li>Competition</li>
-        <li>Service</li>
-      </ul>
-      <p>This is keyword-based local intelligence, so it is fast, private, and school-friendly.</p>
-    </div>
-
-    <div class="help-card">
-      <h3>Light / Dark Mode</h3>
-      <p>Every page now supports a light and dark mode toggle. The setting is saved locally in your browser so officers can choose the view they prefer.</p>
-    </div>
-
-    <div class="help-card">
-      <h3>Live Data</h3>
-      <p>The dashboard reads <strong>data-sources.json</strong> and can pull from local CSVs or live Google Sheets CSV links for events, engagement, finance, and seeded opportunity catalogs. Full automation guidance is in <strong>AUTOMATION_SETUP.md</strong>.</p>
-    </div>
-
-    <div class="help-card">
-      <h3>Optional Future Data Improvements</h3>
-      <ul>
-        <li>Add event time fields to strengthen timing detection</li>
-        <li>Add promotion channel quality fields for even better forecasting</li>
-        <li>Add more years to make predictions and seasonality more reliable</li>
+        <li>Comments are classified locally into themes such as Belonging, Energy, Timing, Logistics, Communication, Leadership, Competition, and Service</li>
+        <li>Every page supports light and dark mode with saved preference</li>
+        <li>The dashboard reads <strong>data-sources.json</strong> and can pull from local CSVs or live sheet-based feeds</li>
+        <li>Full automation guidance is in <strong>AUTOMATION_SETUP.md</strong></li>
       </ul>
     </div>
   </section>
 </div>
-
-<script>
-const sidebar = document.getElementById('sidebar');
-const sidebarToggle = document.getElementById('sidebarToggle');
-const mainContent = document.getElementById('mainContent');
-sidebarToggle.onclick = () => {
-  sidebar.classList.toggle('collapsed');
-  mainContent.classList.toggle('expanded');
-  sidebarToggle.textContent = sidebar.classList.contains('collapsed') ? '☰' : '✕';
-};
-</script>
 </body>
 </html>

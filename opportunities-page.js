@@ -323,12 +323,3 @@ async function init() {
 }
 
 init();
-
-const sidebar = document.getElementById('sidebar');
-const sidebarToggle = document.getElementById('sidebarToggle');
-const mainContent = document.getElementById('mainContent');
-sidebarToggle.onclick = () => {
-  sidebar.classList.toggle('collapsed');
-  mainContent.classList.toggle('expanded');
-  sidebarToggle.textContent = sidebar.classList.contains('collapsed') ? '+' : 'x';
-};

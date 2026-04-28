@@ -66,12 +66,3 @@ async function initializeStrategy() {
 }
 
 initializeStrategy();
-
-const strategySidebar = document.getElementById('sidebar');
-const strategySidebarToggle = document.getElementById('sidebarToggle');
-const strategyMainContent = document.getElementById('mainContent');
-strategySidebarToggle.onclick = () => {
-  strategySidebar.classList.toggle('collapsed');
-  strategyMainContent.classList.toggle('expanded');
-  strategySidebarToggle.textContent = strategySidebar.classList.contains('collapsed') ? '☰' : '✕';
-};
