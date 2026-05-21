@@ -156,6 +156,8 @@ body {
 .top-actions {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 16px;
 }
 
@@ -363,13 +365,20 @@ textarea {
 }
 
 select,
-input {
+input,
+textarea {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--panel);
   color: var(--text);
+}
+
+textarea {
+  min-height: 92px;
+  resize: vertical;
+  line-height: 1.5;
 }
 
 button.action,
@@ -871,6 +880,234 @@ body[data-theme="dark"] .contact-row {
 body[data-theme="dark"] .score-chip {
   background: rgba(79, 141, 255, 0.1);
   border-color: rgba(79, 141, 255, 0.16);
+}
+
+body.login-page {
+  display: block;
+  min-height: 100vh;
+}
+
+.login-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+}
+
+.login-card {
+  width: min(720px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 28px;
+}
+
+.login-card h1 {
+  margin: 0 0 12px;
+  color: var(--accent);
+  font-size: 2rem;
+  line-height: 1.15;
+}
+
+.login-card p {
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.login-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.login-actions,
+.auth-controls,
+.notice-grid,
+.role-tab-list,
+.role-form,
+.timeline-list {
+  display: flex;
+  gap: 12px;
+}
+
+.login-actions,
+.auth-controls,
+.notice-grid,
+.role-tab-list {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.role-form,
+.timeline-list {
+  flex-direction: column;
+}
+
+.google-button-shell {
+  min-height: 42px;
+  margin: 18px 0 8px;
+}
+
+.login-status,
+.notice-card,
+.readonly-box {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 61, 165, 0.05);
+  color: var(--muted);
+  padding: 10px 12px;
+  line-height: 1.5;
+}
+
+.login-status.success,
+.notice-card {
+  border-color: rgba(10, 135, 84, 0.2);
+  background: rgba(10, 135, 84, 0.08);
+  color: var(--good);
+}
+
+.login-status.error {
+  border-color: rgba(192, 57, 43, 0.24);
+  background: rgba(192, 57, 43, 0.08);
+  color: var(--bad);
+}
+
+.notice-card.muted {
+  border-color: var(--line);
+  background: rgba(0, 61, 165, 0.05);
+  color: var(--muted);
+}
+
+.auth-pill,
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 61, 165, 0.16);
+  background: rgba(0, 61, 165, 0.08);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.status-pill.approved,
+.status-pill.complete,
+.status-pill.met,
+.status-pill.available,
+.status-pill.submitted,
+.status-pill.ready-to-submit {
+  border-color: rgba(10, 135, 84, 0.22);
+  background: rgba(10, 135, 84, 0.1);
+  color: var(--good);
+}
+
+.status-pill.denied,
+.status-pill.closed,
+.status-pill.busy {
+  border-color: rgba(192, 57, 43, 0.22);
+  background: rgba(192, 57, 43, 0.1);
+  color: var(--bad);
+}
+
+.status-pill.pending,
+.status-pill.in-progress,
+.status-pill.needs-follow-up,
+.status-pill.scheduled,
+.status-pill.planned {
+  border-color: rgba(184, 135, 0, 0.24);
+  background: rgba(255, 184, 28, 0.16);
+  color: var(--warn);
+}
+
+.auth-link {
+  min-height: 34px;
+  padding: 6px 10px;
+}
+
+.role-tab-shell {
+  margin: 0 0 18px;
+}
+
+.role-tab-list {
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.role-tab-btn {
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.role-tab-btn.active,
+.role-tab-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.role-form {
+  margin: 18px 0;
+}
+
+.role-table {
+  margin-top: 18px;
+}
+
+.role-table th:nth-child(1),
+.role-table td:nth-child(1),
+.role-table th:nth-child(2),
+.role-table td:nth-child(2),
+.role-table th:nth-child(3),
+.role-table td:nth-child(3),
+.role-table th:nth-child(4),
+.role-table td:nth-child(4) {
+  width: auto;
+}
+
+.officer-progress-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+}
+
+.timeline-item {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 61, 165, 0.04);
+}
+
+.timeline-item h3,
+.insight-card h3,
+.goal-card h3,
+.flat-card h3 {
+  margin: 8px 0;
+  color: var(--accent);
+  line-height: 1.3;
+}
+
+.flat-card {
+  box-shadow: none;
+  margin-bottom: 18px;
+}
+
+body[data-theme="dark"] .login-status,
+body[data-theme="dark"] .notice-card.muted,
+body[data-theme="dark"] .readonly-box,
+body[data-theme="dark"] .timeline-item {
+  background: rgba(79, 141, 255, 0.1);
 }
 
 @media (max-width: 1200px) {

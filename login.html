@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FBLA Dashboard Login</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="auth.js" defer></script>
+</head>
+<body class="login-page" data-page="login">
+  <main class="login-shell">
+    <section class="login-card">
+      <div class="kicker">FBLA Intelligence Dashboard</div>
+      <h1>Officer and Advisor Login</h1>
+      <p>Use an allowlisted Google email from <strong>auth.js</strong>. Your account routes to the matching advisor or officer workspace, and your email has full view switching enabled for testing.</p>
+
+      <div id="googleSignInButton" class="google-button-shell"></div>
+      <div class="small-note" id="googleModeNote"></div>
+
+      <form id="loginForm" class="login-form">
+        <div class="filter-group">
+          <label for="loginEmail">Google Email</label>
+          <input id="loginEmail" type="email" autocomplete="email" value="deeptanavaroy@gmail.com" required>
+        </div>
+        <div class="login-actions">
+          <button class="action" type="submit">Continue with Google Email</button>
+          <button class="theme-toggle" type="button" id="continueButton">Continue Current Session</button>
+        </div>
+      </form>
+
+      <div class="login-status" id="loginStatus">Ready for allowlisted sign-in.</div>
+    </section>
+  </main>
+</body>
+</html>

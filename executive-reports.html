@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="dashboard-data.js" defer></script>
+<script src="auth.js" defer></script>
 <script src="ui-common.js" defer></script>
 <script src="executive-reports.js" defer></script>
 <style>
@@ -246,7 +247,7 @@
 }
 </style>
 </head>
-<body>
+<body data-require-auth="true">
 <button class="sidebar-toggle" id="sidebarToggle">☰</button>
 <div class="sidebar" id="sidebar">
   <div class="sidebar-brand"><span>FBLA Command Center</span></div>

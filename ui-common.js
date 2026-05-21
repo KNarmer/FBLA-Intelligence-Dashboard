@@ -6,6 +6,7 @@
       title: 'General',
       items: [
         { href: 'start.html', label: 'Executive Dashboard', pages: ['start.html'] },
+        { href: 'workspace.html', label: 'Role Workspace', pages: ['workspace.html'] },
         { href: 'charts.html', label: 'Intelligence Lab', pages: ['charts.html'] },
         { href: 'strategy.html', label: 'Strategy & Takeaways', pages: ['strategy.html'] },
         { href: 'executive-reports.html', label: 'Executive Reports', pages: ['executive-reports.html'] }
@@ -14,23 +15,24 @@
     {
       title: 'Officer Positions',
       items: [
-        { href: 'start.html#president-tools', label: 'President', pages: ['start.html'], hash: '#president-tools' },
-        { href: 'start.html#executive-vp-tools', label: 'Executive VP', pages: ['start.html'], hash: '#executive-vp-tools' },
-        { href: 'finance.html', label: 'Treasurer', pages: ['finance.html'] },
-        { href: 'opportunities.html', label: 'Community Service', pages: ['opportunities.html'] },
-        { href: 'form.html', label: 'Membership', pages: ['form.html'] },
-        { href: 'start.html#socials-tools', label: 'Socials', pages: ['start.html'], hash: '#socials-tools' },
-        { href: 'start.html#historian-tools', label: 'Historian', pages: ['start.html'], hash: '#historian-tools' },
-        { href: 'start.html#secretary-tools', label: 'Secretary', pages: ['start.html'], hash: '#secretary-tools' },
-        { href: 'start.html#public-relations-tools', label: 'Public Relations', pages: ['start.html'], hash: '#public-relations-tools' },
-        { href: 'start.html#reporter-tools', label: 'Reporter', pages: ['start.html'], hash: '#reporter-tools' },
-        { href: 'start.html#school-store-tools', label: 'School Store', pages: ['start.html'], hash: '#school-store-tools' },
-        { href: 'start.html#freshman-ambassador-tools', label: 'Freshman Ambassadors', pages: ['start.html'], hash: '#freshman-ambassador-tools' }
+        { href: 'positions/advisors/', label: 'Advisors', pages: [] },
+        { href: 'positions/president/', label: 'President', pages: [] },
+        { href: 'positions/executive-vice-president/', label: 'Executive VP', pages: [] },
+        { href: 'positions/community-service-officer/', label: 'Community Service', pages: [] },
+        { href: 'positions/historian/', label: 'Historian', pages: [] },
+        { href: 'positions/membership-officer/', label: 'Membership', pages: [] },
+        { href: 'positions/public-relations-officer/', label: 'Public Relations', pages: [] },
+        { href: 'positions/reporter/', label: 'Reporter', pages: [] },
+        { href: 'positions/secretary/', label: 'Secretary', pages: [] },
+        { href: 'positions/socials-officer/', label: 'Socials', pages: [] },
+        { href: 'positions/treasurer/', label: 'Treasurer', pages: [] },
+        { href: 'positions/freshman-ambassador/', label: 'Freshman Ambassadors', pages: [] }
       ]
     },
     {
       title: 'Support',
       items: [
+        { href: 'login.html', label: 'Login', pages: ['login.html'] },
         { href: 'help.html', label: 'Help', pages: ['help.html'] }
       ]
     }

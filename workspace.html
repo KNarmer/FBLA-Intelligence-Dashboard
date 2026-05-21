@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FBLA Role Workspace</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="dashboard-data.js" defer></script>
+<script src="auth.js" defer></script>
+<script src="ui-common.js" defer></script>
+<script src="role-workspace.js" defer></script>
+</head>
+<body data-require-auth="true" data-page="workspace">
+<button class="sidebar-toggle" id="sidebarToggle">+</button>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-brand"><span>FBLA Command Center</span></div>
+  <a href="start.html">Executive Dashboard</a>
+  <a href="workspace.html" class="active">Role Workspace</a>
+</div>
+
+<div class="main-content" id="mainContent">
+  <div class="top-actions"><button class="theme-toggle" id="themeToggle">Light Mode</button></div>
+
+  <section class="hero workspace-hero">
+    <div class="hero-card">
+      <div class="kicker" id="workspaceKicker">Role Routing</div>
+      <h1 id="workspaceTitle">Loading workspace...</h1>
+      <p id="workspaceSubtitle">Checking your hardcoded role and loading local dashboard data.</p>
+      <div class="status-line" id="workspaceStatus"></div>
+    </div>
+    <div class="hero-card">
+      <div class="section-head">
+        <h2>View Controls</h2>
+        <p>Testing access is controlled by the signed-in user in auth.js.</p>
+      </div>
+      <div class="feature-grid">
+        <div class="filter-group" id="viewSwitcherGroup">
+          <label for="viewSwitcher">Testing View</label>
+          <select id="viewSwitcher"></select>
+        </div>
+        <div class="filter-group">
+          <label>Current User</label>
+          <div class="readonly-box" id="currentUserBox">Loading...</div>
+        </div>
+      </div>
+      <div class="notice-grid" id="workspaceNotices"></div>
+    </div>
+  </section>
+
+  <section class="role-tab-shell">
+    <div class="role-tab-list" id="roleTabs"></div>
+  </section>
+
+  <section id="workspacePanel"></section>
+</div>
+</body>
+</html>
