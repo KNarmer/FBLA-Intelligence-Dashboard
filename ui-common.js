@@ -1,5 +1,6 @@
 (function () {
   const THEME_KEY = 'fbla-theme';
+  const ZEN_KEY = 'fbla-zen-mode';
   const MOBILE_BREAKPOINT = 860;
   const NAV_GROUPS = [
     {
@@ -69,7 +70,7 @@
     const brandHtml = `
       <div class="sidebar-brand">
         <span>Officer Intelligence Suite</span>
-        <span>FBLA Command Center</span>
+        <span>CRHS FBLA Officer Portal</span>
       </div>
     `;
 
@@ -97,11 +98,14 @@
   }
 
   document.body.dataset.theme = readStorage(THEME_KEY, 'light');
+  document.body.dataset.zen = readStorage(ZEN_KEY, 'false');
 
   const themeToggle = document.getElementById('themeToggle');
   if (themeToggle) {
+    themeToggle.classList.add('chrome-btn');
     const renderLabel = () => {
-      themeToggle.textContent = document.body.dataset.theme === 'light' ? 'Dark Mode' : 'Light Mode';
+      themeToggle.textContent = document.body.dataset.theme === 'light' ? 'Dark' : 'Light';
+      themeToggle.setAttribute('aria-label', document.body.dataset.theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode');
     };
 
     renderLabel();
@@ -110,6 +114,37 @@
       writeStorage(THEME_KEY, document.body.dataset.theme);
       renderLabel();
     };
+  }
+
+  const topActions = document.querySelector('.main-content > .top-actions');
+  if (topActions && !topActions.dataset.chromeEnhanced) {
+    topActions.dataset.chromeEnhanced = 'true';
+
+    const chromeLabel = document.createElement('div');
+    chromeLabel.className = 'chrome-label';
+    chromeLabel.innerHTML = '<span>Cinco Ranch FBLA</span><strong>Officer Portal</strong>';
+    topActions.prepend(chromeLabel);
+
+    const zenToggle = document.createElement('button');
+    zenToggle.className = 'theme-toggle chrome-btn zen-toggle';
+    zenToggle.type = 'button';
+
+    const renderZenLabel = () => {
+      const enabled = document.body.dataset.zen === 'true';
+      zenToggle.textContent = enabled ? 'Exit Zen' : 'Zen';
+      zenToggle.classList.toggle('active', enabled);
+      zenToggle.setAttribute('aria-pressed', String(enabled));
+      zenToggle.setAttribute('aria-label', enabled ? 'Exit Zen Mode' : 'Enter Zen Mode');
+    };
+
+    renderZenLabel();
+    zenToggle.onclick = () => {
+      document.body.dataset.zen = document.body.dataset.zen === 'true' ? 'false' : 'true';
+      writeStorage(ZEN_KEY, document.body.dataset.zen);
+      renderZenLabel();
+      window.dispatchEvent(new Event('resize'));
+    };
+    topActions.appendChild(zenToggle);
   }
 
   const sidebar = document.getElementById('sidebar');

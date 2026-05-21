@@ -3,17 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title>FBLA Dashboard Login</title>
 <link rel="stylesheet" href="styles.css">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="auth.js" defer></script>
+<script src="ui-common.js" defer></script>
 </head>
 <body class="login-page" data-page="login">
+  <div class="login-theme-row"><button class="theme-toggle" id="themeToggle">Dark</button></div>
   <main class="login-shell">
     <section class="login-card">
-      <div class="kicker">FBLA Intelligence Dashboard</div>
-      <h1>Officer and Advisor Login</h1>
-      <p>Use an allowlisted Google email from <strong>auth.js</strong>. Your account routes to the matching advisor or officer workspace, and your email has full view switching enabled for testing.</p>
+      <div class="kicker">Cinco Ranch FBLA Officer Portal</div>
+      <h1>Private officer access</h1>
+      <p>This portal is limited to allowlisted advisor and officer emails. Each account opens only the workspace tied to that officer position, with separate testing access for your email.</p>
 
       <div id="googleSignInButton" class="google-button-shell"></div>
       <div class="small-note" id="googleModeNote"></div>
