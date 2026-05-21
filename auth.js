@@ -32,11 +32,13 @@
   // active:false to revoke access without deleting the record.
   const EMAIL_ROLE_MAP = {
     'deeptanavaroy@gmail.com': {
-      name: 'Deep Tanav Aroy',
+      name: 'Deeptanava Roy',
       role: 'advisor',
       active: true,
       canSwitchViews: true
     }
+
+    
 
     // Examples for later:
     // 'president@example.com': { name: 'Officer Name', role: 'president', active: true },
