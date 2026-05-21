@@ -15,18 +15,18 @@
     {
       title: 'Officer Positions',
       items: [
-        { href: 'positions/advisors/', label: 'Advisors', pages: [] },
-        { href: 'positions/president/', label: 'President', pages: [] },
-        { href: 'positions/executive-vice-president/', label: 'Executive VP', pages: [] },
-        { href: 'positions/community-service-officer/', label: 'Community Service', pages: [] },
-        { href: 'positions/historian/', label: 'Historian', pages: [] },
-        { href: 'positions/membership-officer/', label: 'Membership', pages: [] },
-        { href: 'positions/public-relations-officer/', label: 'Public Relations', pages: [] },
-        { href: 'positions/reporter/', label: 'Reporter', pages: [] },
-        { href: 'positions/secretary/', label: 'Secretary', pages: [] },
-        { href: 'positions/socials-officer/', label: 'Socials', pages: [] },
-        { href: 'positions/treasurer/', label: 'Treasurer', pages: [] },
-        { href: 'positions/freshman-ambassador/', label: 'Freshman Ambassadors', pages: [] }
+        { href: 'positions/advisors/', label: 'Advisors', pages: [], role: 'advisor' },
+        { href: 'positions/president/', label: 'President', pages: [], role: 'president' },
+        { href: 'positions/executive-vice-president/', label: 'Executive VP', pages: [], role: 'executive_vp' },
+        { href: 'positions/community-service-officer/', label: 'Community Service', pages: [], role: 'community_service' },
+        { href: 'positions/historian/', label: 'Historian', pages: [], role: 'historian' },
+        { href: 'positions/membership-officer/', label: 'Membership', pages: [], role: 'membership' },
+        { href: 'positions/public-relations-officer/', label: 'Public Relations', pages: [], role: 'public_relations' },
+        { href: 'positions/reporter/', label: 'Reporter', pages: [], role: 'reporter' },
+        { href: 'positions/secretary/', label: 'Secretary', pages: [], role: 'secretary' },
+        { href: 'positions/socials-officer/', label: 'Socials', pages: [], role: 'socials' },
+        { href: 'positions/treasurer/', label: 'Treasurer', pages: [], role: 'treasurer' },
+        { href: 'positions/freshman-ambassador/', label: 'Freshman Ambassadors', pages: [], role: 'freshman_ambassador' }
       ]
     },
     {
@@ -64,6 +64,8 @@
 
     const currentPage = window.location.pathname.split('/').pop() || 'start.html';
     const currentHash = window.location.hash || '';
+    const currentUser = window.FBLAAuth?.getCurrentUser?.();
+    const activeRole = window.FBLAAuth?.getActiveView?.(currentUser) || currentUser?.role || '';
     const brandHtml = `
       <div class="sidebar-brand">
         <span>Officer Intelligence Suite</span>
@@ -71,17 +73,25 @@
       </div>
     `;
 
-    const navHtml = NAV_GROUPS.map(group => `
+    const navHtml = NAV_GROUPS.map(group => {
+      const visibleItems = group.title === 'Officer Positions' && currentUser && !currentUser.canSwitchViews
+        ? group.items.filter(item => item.role === activeRole)
+        : group.items;
+
+      if (!visibleItems.length) return '';
+
+      return `
       <div class="sidebar-group">
         <div class="sidebar-group-title">${group.title}</div>
-        ${group.items.map(item => {
+        ${visibleItems.map(item => {
           const pageMatch = item.pages.includes(currentPage);
           const hashMatch = item.hash ? currentHash === item.hash : (currentHash ? item.href === `${currentPage}${currentHash}` : pageMatch);
           const isActive = pageMatch && hashMatch;
           return `<a href="${item.href}" class="${isActive ? 'active' : ''}">${item.label}</a>`;
         }).join('')}
       </div>
-    `).join('');
+    `;
+    }).join('');
 
     sidebar.innerHTML = `${brandHtml}${navHtml}`;
   }
