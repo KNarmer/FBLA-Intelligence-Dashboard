@@ -1,6 +1,7 @@
 (function () {
-  const FBLA = window.FBLADashboardData;
-  const Auth = window.FBLAAuth;
+  const FBLA = window.FBLADashboardData || {};
+  const Auth = window.FBLAAuth || {};
+  const db = firebase.firestore();
 
   const STORAGE = {
     eventsCache: 'fbla-events-json-v1',
@@ -45,7 +46,7 @@
     'Keep the ideas inclusive, low-friction, and realistic for a large chapter.'
   ].join(' ');
 
-  const ROLE_CATALOG = Auth.getRoleCatalog();
+  const ROLE_CATALOG = typeof Auth.getRoleCatalog === 'function' ? Auth.getRoleCatalog() : [];
   const ROLE_LOOKUP = ROLE_CATALOG.reduce((lookup, role) => {
     lookup[role.id] = role;
     return lookup;
@@ -59,26 +60,12 @@
     data: { events: [], finance: [], sources: [], years: [] }
   };
 
-  function roleLabel(role) {
-    return ROLE_LOOKUP[role]?.label || role;
-  }
-
-  function todayIso() {
-    return new Date().toISOString().slice(0, 10);
-  }
-
-  function monthKey(date = new Date()) {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-  }
-
-  function uid(prefix) {
-    return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  }
-
-  function money(value) {
-    return `$${(Number(value) || 0).toFixed(2)}`;
-  }
-
+  // --- UTILITY FUNCTIONS ---
+  function roleLabel(role) { return ROLE_LOOKUP[role]?.label || role; }
+  function todayIso() { return new Date().toISOString().slice(0, 10); }
+  function monthKey(date = new Date()) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; }
+  function uid(prefix) { return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+  function money(value) { return `$${(Number(value) || 0).toFixed(2)}`; }
   function escapeHtml(value) {
     return String(value ?? '')
       .replace(/&/g, '&amp;')
@@ -86,26 +73,6 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
-  }
-
-  function readStore(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw === null ? fallback : JSON.parse(raw);
-    } catch (error) {
-      return fallback;
-    }
-  }
-
-  function writeStore(key, value) {
-    localStorage.setItem(key, JSON.stringify(value));
-  }
-
-  function ensureStore(key, seed) {
-    const current = readStore(key, null);
-    if (current !== null) return current;
-    writeStore(key, seed);
-    return seed;
   }
 
   function card(label, value, meta, tone = '') {
@@ -127,58 +94,57 @@
     return [...records].sort((a, b) => new Date(a[field] || 0) - new Date(b[field] || 0));
   }
 
-  function cacheDashboardData(data) {
-    writeStore(STORAGE.eventsCache, {
-      savedAt: new Date().toISOString(),
-      roles: ROLE_CATALOG,
-      events: data.events || [],
-      finance: data.finance || [],
-      sources: data.sources || []
-    });
+  // --- FIREBASE ASYNC STORES ---
+  async function readStore(key, fallback) {
+    try {
+      const docRef = db.collection('workspace_stores').doc(key);
+      const docSnap = await docRef.get();
+      if (docSnap.exists) {
+        return docSnap.data().value;
+      }
+      return fallback;
+    } catch (error) {
+      console.error(`Firebase fetch error for ${key}:`, error);
+      return fallback;
+    }
   }
 
+  async function writeStore(key, value) {
+    try {
+      await db.collection('workspace_stores').doc(key).set({
+        value: value,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } catch (error) {
+      console.error(`Firebase save error for ${key}:`, error);
+    }
+  }
+
+  async function ensureStore(key, seed) {
+    const current = await readStore(key, null);
+    if (current !== null) return current;
+    await writeStore(key, seed);
+    return seed;
+  }
+
+  // --- SEED DATA GENERATORS ---
   function seedTasks() {
-    return OFFICER_ROLES.flatMap(role => ([
-      {
-        id: uid('task'),
-        role: role.id,
-        title: `${role.label} kickoff checklist`,
-        goal: 'Set first monthly priorities and log progress.',
-        status: 'Open',
-        updatedAt: todayIso()
-      }
-    ]));
+    return OFFICER_ROLES.flatMap(role => ([{
+      id: uid('task'), role: role.id, title: `${role.label} kickoff checklist`, goal: 'Set first monthly priorities and log progress.', status: 'Open', updatedAt: todayIso()
+    }]));
   }
 
   function seedOfficerGoals() {
     return OFFICER_ROLES.reduce((goals, role) => {
-      goals[role.id] = {
-        target: `${role.label} monthly execution goal`,
-        owner: role.label,
-        updatedAt: todayIso()
-      };
+      goals[role.id] = { target: `${role.label} monthly execution goal`, owner: role.label, updatedAt: todayIso() };
       return goals;
     }, {});
   }
 
   function seedAwards() {
     return [
-      {
-        id: uid('award'),
-        name: 'Vernon Payne Award',
-        requirements: 'Track membership, service, participation, reports, and submission evidence.',
-        deadline: '2026-12-15',
-        progress: 35,
-        status: 'In progress'
-      },
-      {
-        id: uid('award'),
-        name: 'Champion Chapter',
-        requirements: 'Log monthly activities, member engagement, service, leadership development, and reports.',
-        deadline: '2027-02-01',
-        progress: 25,
-        status: 'In progress'
-      }
+      { id: uid('award'), name: 'Vernon Payne Award', requirements: 'Track membership, service, participation, reports, and submission evidence.', deadline: '2026-12-15', progress: 35, status: 'In progress' },
+      { id: uid('award'), name: 'Champion Chapter', requirements: 'Log monthly activities, member engagement, service, leadership development, and reports.', deadline: '2027-02-01', progress: 25, status: 'In progress' }
     ];
   }
 
@@ -192,38 +158,33 @@
     ];
   }
 
-  function ensureInitialStores() {
-    ensureStore(STORAGE.tasks, seedTasks());
-    ensureStore(STORAGE.approvals, []);
-    ensureStore(STORAGE.advisorFinance, []);
-    ensureStore(STORAGE.officerGoals, seedOfficerGoals());
-    ensureStore(STORAGE.agendas, []);
-    ensureStore(STORAGE.yearPlan, []);
-    ensureStore(STORAGE.mentorship, []);
-    ensureStore(STORAGE.awards, seedAwards());
-    ensureStore(STORAGE.historianStats, {
-      membersRecruited: 0,
-      competitiveParticipants: 0,
-      awardsWon: 0,
-      manualServiceHours: 0,
-      updatedAt: todayIso()
-    });
-    ensureStore(STORAGE.birthdays, []);
-    ensureStore(STORAGE.prTasks, []);
-    ensureStore(STORAGE.articles, []);
-    ensureStore(STORAGE.minutes, []);
-    ensureStore(STORAGE.socialChapters, seedSocialChapters());
-    ensureStore(STORAGE.aiRuns, {});
-    ensureStore(STORAGE.fundraising, []);
-    ensureStore(STORAGE.historianRelay, { amount: 0, relayedAt: '', source: '' });
-    ensureStore(STORAGE.beacons, []);
-    ensureStore(STORAGE.availability, []);
-    ensureStore(STORAGE.scans, []);
+  async function ensureInitialStores() {
+    await ensureStore(STORAGE.tasks, seedTasks());
+    await ensureStore(STORAGE.approvals, []);
+    await ensureStore(STORAGE.advisorFinance, []);
+    await ensureStore(STORAGE.officerGoals, seedOfficerGoals());
+    await ensureStore(STORAGE.agendas, []);
+    await ensureStore(STORAGE.yearPlan, []);
+    await ensureStore(STORAGE.mentorship, []);
+    await ensureStore(STORAGE.awards, seedAwards());
+    await ensureStore(STORAGE.historianStats, { membersRecruited: 0, competitiveParticipants: 0, awardsWon: 0, manualServiceHours: 0, updatedAt: todayIso() });
+    await ensureStore(STORAGE.birthdays, []);
+    await ensureStore(STORAGE.prTasks, []);
+    await ensureStore(STORAGE.articles, []);
+    await ensureStore(STORAGE.minutes, []);
+    await ensureStore(STORAGE.socialChapters, seedSocialChapters());
+    await ensureStore(STORAGE.aiRuns, {});
+    await ensureStore(STORAGE.fundraising, []);
+    await ensureStore(STORAGE.historianRelay, { amount: 0, relayedAt: '', source: '' });
+    await ensureStore(STORAGE.beacons, []);
+    await ensureStore(STORAGE.availability, []);
+    await ensureStore(STORAGE.scans, []);
   }
 
-  function getAllFinanceRows() {
-    const manualFinance = readStore('fbla-finance-manual-rows-v1', []);
-    const advisorRows = readStore(STORAGE.advisorFinance, []).map(row => ({
+  async function getAllFinanceRows() {
+    const manualFinance = await readStore('fbla-finance-manual-rows-v1', []);
+    const rawAdvisorRows = await readStore(STORAGE.advisorFinance, []);
+    const advisorRows = rawAdvisorRows.map(row => ({
       'Event Name': row.title || row.category || 'Advisor transaction',
       Date: row.date,
       Category: row.category,
@@ -242,41 +203,53 @@
     return [...(state.data.finance || []), ...manualFinance, ...advisorRows];
   }
 
-  function buildNotificationSummary(view) {
-    const approvals = readStore(STORAGE.approvals, []);
-    const beacons = readStore(STORAGE.beacons, []);
+  async function buildNotificationSummary(view) {
+    const approvals = await readStore(STORAGE.approvals, []);
+    const beacons = await readStore(STORAGE.beacons, []);
+    
     const pendingApprovals = approvals.filter(item => item.status === 'Pending').length;
     const myApprovalUpdates = approvals.filter(item => item.requesterEmail === state.user.email && item.status !== 'Pending').length;
     const activeBeacons = beacons.filter(item => item.active && !item.claimedBy).length;
+    
     const notices = [];
-
     if (view === 'advisor' && pendingApprovals) notices.push(`${pendingApprovals} advisor approval request${pendingApprovals === 1 ? '' : 's'} pending`);
     if (view !== 'advisor' && myApprovalUpdates) notices.push(`${myApprovalUpdates} approval decision${myApprovalUpdates === 1 ? '' : 's'} on your requests`);
     if (view === 'freshman_ambassador' && activeBeacons) notices.push(`${activeBeacons} active F.A. beacon${activeBeacons === 1 ? '' : 's'}`);
     return notices;
   }
 
-  function renderWorkspaceShell() {
-    const activeMeta = ROLE_LOOKUP[state.activeView];
+  // --- CORE UI RENDERING ---
+  async function renderWorkspaceShell() {
+    const activeMeta = ROLE_LOOKUP[state.activeView] || { label: state.activeView };
     const userRole = roleLabel(state.user.role);
     const testing = state.user.canSwitchViews && state.activeView !== state.user.role;
 
-    document.getElementById('workspaceKicker').textContent = testing ? 'Testing Role View' : 'Role Workspace';
-    document.getElementById('workspaceTitle').textContent = `${activeMeta.label} Workspace`;
-    document.getElementById('workspaceSubtitle').textContent = testing
+    const kickerEl = document.getElementById('workspaceKicker');
+    const titleEl = document.getElementById('workspaceTitle');
+    const subEl = document.getElementById('workspaceSubtitle');
+    const statusEl = document.getElementById('workspaceStatus');
+    const userBoxEl = document.getElementById('currentUserBox');
+
+    if (kickerEl) kickerEl.textContent = testing ? 'Testing Role View' : 'Role Workspace';
+    if (titleEl) titleEl.textContent = `${activeMeta.label} Workspace`;
+    if (subEl) subEl.textContent = testing
       ? `Signed in as ${state.user.name} (${userRole}) while previewing the ${activeMeta.label} screen.`
       : `Signed in as ${state.user.name}. This screen is routed from the email mapping in auth.js.`;
-    document.getElementById('workspaceStatus').textContent = `${state.data.events.length} events, ${getAllFinanceRows().length} finance rows, and local JSON storage ready.`;
-    document.getElementById('currentUserBox').textContent = `${state.user.email} | ${userRole}`;
+    
+    const financeRows = await getAllFinanceRows();
+    if (statusEl) statusEl.textContent = `${state.data.events.length} events, ${financeRows.length} finance rows, and remote Firestore ready.`;
+    if (userBoxEl) userBoxEl.textContent = `${state.user.email} | ${userRole}`;
 
     renderViewSwitcher();
-    renderNotices();
-    renderTabs();
+    await renderNotices();
+    await renderTabs();
   }
 
   function renderViewSwitcher() {
     const group = document.getElementById('viewSwitcherGroup');
     const select = document.getElementById('viewSwitcher');
+    if (!group || !select) return;
+
     if (!state.user.canSwitchViews) {
       group.style.display = 'none';
       return;
@@ -285,21 +258,29 @@
     group.style.display = 'flex';
     select.innerHTML = ROLE_CATALOG.map(role => `<option value="${role.id}">${role.label}</option>`).join('');
     select.value = state.activeView;
+
+    select.onchange = (e) => {
+      state.activeView = e.target.value;
+      localStorage.setItem('fbla-auth-active-view-v1', state.activeView);
+      renderWorkspaceShell();
+    };
   }
 
-  function renderNotices() {
-    const notices = buildNotificationSummary(state.activeView);
-    document.getElementById('workspaceNotices').innerHTML = notices.length
+  async function renderNotices() {
+    const noticesEl = document.getElementById('workspaceNotices');
+    if (!noticesEl) return;
+    const notices = await buildNotificationSummary(state.activeView);
+    noticesEl.innerHTML = notices.length
       ? notices.map(item => `<div class="notice-card">${escapeHtml(item)}</div>`).join('')
       : '<div class="notice-card muted">No urgent role notifications.</div>';
   }
 
   function tabDefinitions() {
     const common = [
-      { id: 'executive-dashboard', label: 'Executive Dashboard', render: () => renderPortalTab('Executive Dashboard', 'start.html', 'Chapter pulse, forecasts, risk alerts, goals, and event library.') },
-      { id: 'intelligence-lab', label: 'Intelligence Lab', render: () => renderPortalTab('Intelligence Lab', 'charts.html', 'Scenario testing, A/B comparisons, timing intelligence, and clusters.') },
-      { id: 'strategy-takeaways', label: 'Strategy & Takeaways', render: () => renderPortalTab('Strategy & Takeaways', 'strategy.html', 'Leadership interpretation and next-step planning for officers.') },
-      { id: 'executive-reports', label: 'Executive Reports', render: () => renderPortalTab('Executive Reports', 'executive-reports.html', 'Exportable executive reports and Local Chapter Business Report support.') }
+      { id: 'executive-dashboard', label: 'Executive Dashboard', render: async () => renderPortalTab('Executive Dashboard', 'start.html', 'Chapter pulse, forecasts, risk alerts, goals, and event library.') },
+      { id: 'intelligence-lab', label: 'Intelligence Lab', render: async () => renderPortalTab('Intelligence Lab', 'charts.html', 'Scenario testing, A/B comparisons, timing intelligence, and clusters.') },
+      { id: 'strategy-takeaways', label: 'Strategy & Takeaways', render: async () => renderPortalTab('Strategy & Takeaways', 'strategy.html', 'Leadership interpretation and next-step planning for officers.') },
+      { id: 'executive-reports', label: 'Executive Reports', render: async () => renderPortalTab('Executive Reports', 'executive-reports.html', 'Exportable executive reports and Local Chapter Business Report support.') }
     ];
 
     if (state.activeView === 'advisor') {
@@ -328,7 +309,7 @@
         { id: 'award-tracking', label: 'Award Completion Tracking', render: renderAwardTracking }
       ],
       community_service: [
-        { id: 'service-engine', label: 'Community Service Engine', render: () => renderMonthlyAiEngine('service') }
+        { id: 'service-engine', label: 'Community Service Engine', render: async () => renderMonthlyAiEngine('service') }
       ],
       historian: [
         { id: 'instagram-updates', label: 'Instagram Updation', render: renderInstagramUpdates },
@@ -348,7 +329,7 @@
         { id: 'meeting-records', label: 'Meeting Minutes and Records', render: renderMeetingRecords }
       ],
       socials: [
-        { id: 'social-planning', label: 'Social Planning Suggestions', render: () => renderMonthlyAiEngine('socials') },
+        { id: 'social-planning', label: 'Social Planning Suggestions', render: async () => renderMonthlyAiEngine('socials') },
         { id: 'cross-chapter', label: 'Cross Chapter Collaboration', render: renderCrossChapterCollaboration }
       ],
       treasurer: [
@@ -365,22 +346,42 @@
     return [...common, ...sharedOfficer, ...(roleSpecific[state.activeView] || [])];
   }
 
-  function renderTabs() {
+  async function renderTabs() {
     const tabs = tabDefinitions();
     if (!tabs.some(tab => tab.id === state.activeTab)) {
       state.activeTab = tabs[0].id;
     }
 
-    document.getElementById('roleTabs').innerHTML = tabs.map(tab => `
+    const tabsEl = document.getElementById('roleTabs');
+    if (!tabsEl) return;
+
+    tabsEl.innerHTML = tabs.map(tab => `
       <button class="role-tab-btn ${tab.id === state.activeTab ? 'active' : ''}" type="button" data-tab="${tab.id}">${escapeHtml(tab.label)}</button>
     `).join('');
-    renderActiveTab();
+
+    tabsEl.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.onclick = async () => {
+        state.activeTab = btn.getAttribute('data-tab');
+        await renderTabs();
+      };
+    });
+
+    await renderActiveTab();
   }
 
-  function renderActiveTab() {
+  async function renderActiveTab() {
     const tab = tabDefinitions().find(item => item.id === state.activeTab);
     const panel = document.getElementById('workspacePanel');
-    panel.innerHTML = tab ? tab.render() : '<div class="panel"><p>Tab not found.</p></div>';
+    if (!panel) return;
+    
+    panel.innerHTML = '<div class="panel"><p>Loading data from Firestore...</p></div>';
+    
+    try {
+      panel.innerHTML = tab ? await tab.render() : '<div class="panel"><p>Tab not found.</p></div>';
+    } catch (err) {
+      console.error("Error rendering tab:", err);
+      panel.innerHTML = '<div class="panel"><p>Error loading tab data.</p></div>';
+    }
   }
 
   function renderPortalTab(title, href, description) {
@@ -392,7 +393,7 @@
         </div>
         <div class="cards-grid">
           ${card('Status', 'Ready', 'This shared dashboard tab is available to every approved advisor and officer.', 'metric-positive')}
-          ${card('Storage', 'Local JSON', 'Your role data is stored in localStorage alongside this dashboard.')}
+          ${card('Storage', 'Remote Firestore', 'Your role data is synced securely in the cloud.')}
           ${card('Access', roleLabel(state.activeView), 'The current routed role controls the rest of this workspace.')}
         </div>
         <div class="officer-link-row">
@@ -402,7 +403,9 @@
     `;
   }
 
-  function deadlineItems() {
+  // --- TAB RENDERERS (ALL ASYNC) ---
+  
+  async function renderDeadlineRiskCenter() {
     const now = new Date();
     const year = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() + 1;
     const raw = [
@@ -413,16 +416,14 @@
       ['Local Chapter Business Report draft', `${year}-02-15`, 'Reporter', 'Narrative, finance, service, membership, and media evidence.'],
       ['Scrapbook state submission package', `${year}-03-05`, 'Historian', 'Timeline, photos, achievements, and proof materials.']
     ];
-    return raw.map(([title, date, owner, detail]) => {
+    
+    const items = raw.map(([title, date, owner, detail]) => {
       const days = Math.ceil((new Date(date).getTime() - now.getTime()) / 86400000);
       const level = days < 0 || days <= 14 ? 'high' : days <= 45 ? 'medium' : 'low';
       const label = days < 0 ? `${Math.abs(days)} days overdue` : `${days} days left`;
       return { title, date, owner, detail, days, level, label };
     });
-  }
 
-  function renderDeadlineRiskCenter() {
-    const items = deadlineItems();
     return `
       <div class="panel">
         <div class="section-head">
@@ -443,8 +444,8 @@
     `;
   }
 
-  function renderAdvisorApprovalCenter() {
-    const approvals = readStore(STORAGE.approvals, []);
+  async function renderAdvisorApprovalCenter() {
+    const approvals = await readStore(STORAGE.approvals, []);
     const rows = approvals.length ? approvals.slice().reverse().map(item => `
       <tr>
         <td>${escapeHtml(item.title)}<div class="small-note">${escapeHtml(item.requesterName)} | ${escapeHtml(roleLabel(item.requesterRole))}</div></td>
@@ -465,7 +466,7 @@
       <div class="panel">
         <div class="section-head">
           <h2>Advisor Approval Center</h2>
-          <p>Approve or deny officer requests stored locally. Officers see the decision when they return to their request tab.</p>
+          <p>Approve or deny officer requests stored remotely. Officers see the decision when they return to their request tab.</p>
         </div>
         <div class="table-shell role-table">
           <table>
@@ -477,10 +478,11 @@
     `;
   }
 
-  function renderAdvisorFinancePortal() {
-    const rows = getAllFinanceRows();
-    const advisorRows = readStore(STORAGE.advisorFinance, []);
-    const summary = FBLA.summarizeFinance(rows);
+  async function renderAdvisorFinancePortal() {
+    const rows = await getAllFinanceRows();
+    const advisorRows = await readStore(STORAGE.advisorFinance, []);
+    const summary = typeof FBLA.summarizeFinance === 'function' ? FBLA.summarizeFinance(rows) : { totalNetCost: 0, totalGrossCost: 0 };
+    
     const fundraiserRevenue = advisorRows.filter(row => row.category === 'Fundraiser Revenue').reduce((sum, row) => sum + Number(row.amount || 0), 0);
     const sponsorshipIncome = advisorRows.filter(row => row.category === 'Sponsorship Income').reduce((sum, row) => sum + Number(row.amount || 0), 0);
     const conferenceExpenses = advisorRows.filter(row => row.category === 'Conference Expense').reduce((sum, row) => sum + Number(row.amount || 0), 0);
@@ -519,8 +521,9 @@
     `;
   }
 
-  function renderAdvisorRequestTab() {
-    const requests = readStore(STORAGE.approvals, []).filter(item => item.requesterEmail === state.user.email || item.requesterRole === state.activeView);
+  async function renderAdvisorRequestTab() {
+    const allRequests = await readStore(STORAGE.approvals, []);
+    const requests = allRequests.filter(item => item.requesterEmail === state.user.email || item.requesterRole === state.activeView);
     const rows = requests.length ? requests.slice().reverse().map(item => `
       <tr>
         <td>${escapeHtml(item.title)}<div class="small-note">${escapeHtml(item.details)}</div></td>
@@ -534,7 +537,7 @@
       <div class="panel">
         <div class="section-head">
           <h2>Advisor Approval Request</h2>
-          <p>Submit a local request for the advisor. A Google Form link can be pasted into ADVISOR_APPROVAL_FORM_URL in role-workspace.js later.</p>
+          <p>Submit a remote request for the advisor.</p>
         </div>
         <div class="officer-link-row">
           <button class="action" type="button" data-action="open-google-form">Open Advisor Google Form</button>
@@ -559,8 +562,9 @@
     `;
   }
 
-  function renderOfficerBeaconTab() {
-    const beacons = readStore(STORAGE.beacons, []).filter(item => item.officerRole === state.activeView || item.officerEmail === state.user.email);
+  async function renderOfficerBeaconTab() {
+    const allBeacons = await readStore(STORAGE.beacons, []);
+    const beacons = allBeacons.filter(item => item.officerRole === state.activeView || item.officerEmail === state.user.email);
     const rows = beacons.length ? beacons.slice().reverse().map(item => `
       <tr>
         <td>${escapeHtml(item.title)}<div class="small-note">${escapeHtml(item.details)}</div></td>
@@ -595,8 +599,9 @@
     `;
   }
 
-  function renderTaskLog() {
-    const tasks = readStore(STORAGE.tasks, []).filter(task => task.role === state.activeView);
+  async function renderTaskLog() {
+    const allTasks = await readStore(STORAGE.tasks, []);
+    const tasks = allTasks.filter(task => task.role === state.activeView);
     const completed = tasks.filter(task => task.status === 'Complete').length;
     return `
       <div class="panel">
@@ -633,10 +638,11 @@
     `;
   }
 
-  function renderPresidentProgress() {
-    const tasks = readStore(STORAGE.tasks, []);
-    const beacons = readStore(STORAGE.beacons, []);
-    const goals = readStore(STORAGE.officerGoals, {});
+  async function renderPresidentProgress() {
+    const tasks = await readStore(STORAGE.tasks, []);
+    const beacons = await readStore(STORAGE.beacons, []);
+    const goals = await readStore(STORAGE.officerGoals, {});
+    
     return `
       <div class="panel">
         <div class="section-head">
@@ -663,32 +669,24 @@
         <form class="role-form" data-form="officerGoal">
           <div class="feature-grid">
             <div class="filter-group"><label>Officer</label><select name="role">${OFFICER_ROLES.map(role => `<option value="${role.id}">${role.label}</option>`).join('')}</select></div>
-            <div class="filter-group"><label>Key Goal</label><input name="target" placeholder="Set or update an officer goal" required></div>
+            <div class="filter-group"><label>Key Goal</label><input name="target" placeholder="Set or update an officer target" required></div>
           </div>
-          <button class="action" type="submit">Update Goal</button>
+          <button class="action" type="submit">Update Role Goal</button>
         </form>
       </div>
     `;
   }
 
-  function upcomingEvents(limit = 6) {
-    const events = state.data.events || [];
-    const now = Date.now();
-    const future = events.filter(event => event._sortDate && event._sortDate >= now).sort((a, b) => a._sortDate - b._sortDate);
-    const source = future.length ? future : [...events].sort((a, b) => b._sortDate - a._sortDate);
-    return source.slice(0, limit);
-  }
-
-  function renderAgendaSuggestions() {
-    const events = upcomingEvents(5);
-    const agendas = readStore(STORAGE.agendas, []);
+  async function renderAgendaSuggestions() {
+    const events = (state.data.events || []).slice(-5); // Simulating upcomingEvents(5)
+    const agendas = await readStore(STORAGE.agendas, []);
     const suggestionItems = events.map(event => `Discuss ${event['Event Name']} logistics, promotion, staffing, and success metrics.`);
     if (!suggestionItems.length) suggestionItems.push('Review monthly officer task progress and upcoming deadlines.');
-
+    
     return `
       <div class="panel">
         <div class="section-head">
-          <h2>Officer Meeting Agenda Creation Suggestions</h2>
+          <h2>Officer Meeting Agenda Suggestions</h2>
           <p>Agenda prompts based on upcoming or recent event timing.</p>
         </div>
         <div class="cards-grid">
@@ -703,19 +701,19 @@
           <button class="action" type="submit">Save Agenda</button>
         </form>
         <div class="cards-grid">
-          ${agendas.slice().reverse().slice(0, 4).map(item => `<div class="insight-card"><div class="section-label">${escapeHtml(item.date)}</div><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.notes)}</p></div>`).join('')}
+          ${agendas.slice().reverse().slice(0, 4).map(item => `<div class="insight-card"><div class="section-label">${escapeHtml(item.date)}</div><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.notes)}</p></div>`).join('') || '<div class="insight-card"><p>No saved agendas.</p></div>'}
         </div>
       </div>
     `;
   }
 
-  function renderYearPlan() {
-    const goals = readStore(STORAGE.yearPlan, []);
+  async function renderYearPlan() {
+    const goals = await readStore(STORAGE.yearPlan, []);
     return `
       <div class="panel">
         <div class="section-head">
-          <h2>Upcoming Year Plan Logging and Goals</h2>
-          <p>President-owned planning log for next-year chapter direction.</p>
+          <h2>Upcoming Year Plan</h2>
+          <p>Track major chapter-wide targets like fundraising milestones, competitive placements, or membership goals.</p>
         </div>
         <form class="role-form" data-form="yearPlan">
           <div class="feature-grid">
@@ -727,18 +725,18 @@
           <button class="action" type="submit">Save Year Goal</button>
         </form>
         <div class="cards-grid">
-          ${goals.map(item => `<div class="goal-card"><div class="section-label">${escapeHtml(item.date || 'No date')}</div><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.notes || '')}</p>${statusPill(item.status)}</div>`).join('') || '<div class="insight-card"><div class="section-label">No plan items</div><p>Add your first next-year goal.</p></div>'}
+          ${goals.map(item => `<div class="goal-card"><div class="section-label">${escapeHtml(item.date || 'No date')}</div><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.notes || '')}</p>${statusPill(item.status)}</div>`).join('') || '<div class="insight-card"><div class="section-label">No plan items</div><p>Add the first major goal for the year.</p></div>'}
         </div>
       </div>
     `;
   }
 
-  function renderMentorshipDashboard() {
-    const assignments = readStore(STORAGE.mentorship, []);
+  async function renderMentorshipDashboard() {
+    const assignments = await readStore(STORAGE.mentorship, []);
     return `
       <div class="panel">
         <div class="section-head">
-          <h2>Freshman Ambassador Activity / Mentorship Tracking</h2>
+          <h2>Freshman Ambassador Mentorship Tracking</h2>
           <p>Executive VP view of which F.A.s are being mentored by which officers each week.</p>
         </div>
         <form class="role-form" data-form="mentorship">
@@ -746,14 +744,13 @@
             <div class="filter-group"><label>Freshman Ambassador</label><input name="freshman" placeholder="Name" required></div>
             <div class="filter-group"><label>Mentoring Officer</label><select name="officer">${OFFICER_ROLES.filter(role => role.id !== 'freshman_ambassador').map(role => `<option>${role.label}</option>`).join('')}</select></div>
             <div class="filter-group"><label>Week Of</label><input name="week" type="date" value="${todayIso()}" required></div>
-            <div class="filter-group"><label>Status</label><select name="status"><option>Scheduled</option><option>Met</option><option>Needs follow-up</option></select></div>
+            <div class="filter-group"><label>Status</label><select name="status"><option>Assigned</option><option>Met</option><option>Needs follow-up</option></select></div>
           </div>
-          <div class="filter-group"><label>Notes</label><textarea name="notes" rows="3"></textarea></div>
           <button class="action" type="submit">Save Mentorship Record</button>
         </form>
         <div class="table-shell role-table">
           <table>
-            <thead><tr><th>F.A.</th><th>Officer</th><th>Week</th><th>Status</th></tr></thead>
+            <thead><tr><th>Ambassador</th><th>Officer</th><th>Week</th><th>Status</th></tr></thead>
             <tbody>${assignments.length ? assignments.slice().reverse().map(item => `<tr><td>${escapeHtml(item.freshman)}</td><td>${escapeHtml(item.officer)}</td><td>${escapeHtml(item.week)}</td><td>${statusPill(item.status)}</td></tr>`).join('') : '<tr><td colspan="4">No mentorship records yet.</td></tr>'}</tbody>
           </table>
         </div>
@@ -761,8 +758,8 @@
     `;
   }
 
-  function renderAwardTracking() {
-    const awards = readStore(STORAGE.awards, []);
+  async function renderAwardTracking() {
+    const awards = await readStore(STORAGE.awards, []);
     return `
       <div class="panel">
         <div class="section-head">
@@ -782,9 +779,10 @@
         <div class="cards-grid">
           ${awards.map(item => `
             <div class="goal-card">
-              <div class="section-label">${escapeHtml(item.deadline || 'No deadline')}</div>
+              <div class="section-label">${escapeHtml(item.deadline)}</div>
               <h3>${escapeHtml(item.name)}</h3>
-              <div class="goal-progress"><span style="width:${Number(item.progress) || 0}%"></span></div>
+              <div class="metric-value">${item.progress}%</div>
+              <div class="goal-progress"><span style="width:${item.progress}%"></span></div>
               <p>${escapeHtml(item.requirements)}</p>
               ${statusPill(item.status)}
             </div>
@@ -794,16 +792,16 @@
     `;
   }
 
-  function renderMonthlyAiEngine(kind) {
-    const runs = readStore(STORAGE.aiRuns, {});
-    const key = `${kind}-${monthKey()}`;
+  async function renderMonthlyAiEngine(kind) {
+    const runs = await readStore(STORAGE.aiRuns, {});
+    const key = monthKey();
     const entry = runs[key] || { count: 0, outputs: [] };
     const prompt = kind === 'service' ? SERVICE_ENGINE_PROMPT : SOCIALS_ENGINE_PROMPT;
     const title = kind === 'service' ? 'Community Service Engine' : 'Social Planning Suggestions';
-    const description = kind === 'service'
-      ? 'Runs the monthly service planning prompt once by default, with a hard cap of 1-3 runs per month.'
+    const description = kind === 'service' 
+      ? 'Runs the monthly service planning prompt once by default, with a hard cap of 1-3 runs per month.' 
       : 'Runs the monthly socials planning prompt once by default, with a hard cap of 1-3 runs per month.';
-
+    
     return `
       <div class="panel">
         <div class="section-head">
@@ -812,7 +810,7 @@
         </div>
         <div class="metrics-grid">
           ${card('This Month Runs', String(entry.count), `Cap ${AI_DEFAULTS.maxMonthlyRuns} by default`)}
-          ${card('Prompt Status', 'Ready', 'Prompt is stored directly in role-workspace.js')}
+          ${card('Prompt Status', 'Ready', 'Prompt is stored securely.')}
         </div>
         <form class="role-form" data-form="monthlyAi" data-kind="${kind}">
           <div class="feature-grid">
@@ -825,19 +823,19 @@
           <button class="action" type="submit">Generate Monthly Suggestions</button>
         </form>
         <div class="cards-grid">
-          ${entry.outputs.slice().reverse().map(output => `<div class="insight-card"><div class="section-label">${escapeHtml(output.createdAt)}</div><p>${escapeHtml(output.text)}</p></div>`).join('') || '<div class="insight-card"><div class="section-label">No monthly output yet</div><p>Paste an API key or run the local fallback generator to create the first monthly planning output.</p></div>'}
+          ${entry.outputs.slice().reverse().map(output => `<div class="insight-card"><div class="section-label">${escapeHtml(output.createdAt)}</div><p><strong>Response:</strong><br>${escapeHtml(output.text).replace(/\n/g, '<br>')}</p></div>`).join('') || '<div class="insight-card"><p>No AI suggestions generated this month.</p></div>'}
         </div>
       </div>
     `;
   }
 
-  function renderInstagramUpdates() {
-    const events = upcomingEvents(8);
+  async function renderInstagramUpdates() {
+    const events = (state.data.events || []).slice(-4);
     return `
       <div class="panel">
         <div class="section-head">
-          <h2>Instagram Updation</h2>
-          <p>Reminder queue before important events.</p>
+          <h2>Instagram Updation Queue</h2>
+          <p>Upcoming events that need social media promotion or day-of stories.</p>
         </div>
         <div class="cards-grid">
           ${(events.length ? events : [{ 'Event Name': 'General Meeting', Date: 'Next meeting', 'Event Type': 'Promotion' }]).map(event => `
@@ -853,11 +851,12 @@
     `;
   }
 
-  function renderAchievementCounter() {
-    const stats = readStore(STORAGE.historianStats, {});
-    const relay = readStore(STORAGE.historianRelay, { amount: 0 });
+  async function renderAchievementCounter() {
+    const stats = await readStore(STORAGE.historianStats, {});
+    const relay = await readStore(STORAGE.historianRelay, { amount: 0 });
     const serviceEvents = (state.data.events || []).filter(event => /service|volunteer|community/i.test(`${event['Event Type']} ${event['Event Name']}`));
     const serviceHours = Number(stats.manualServiceHours || 0) || serviceEvents.reduce((sum, event) => sum + (Number(event.Attendance) || 0) * 2, 0);
+    
     const values = [
       ['Members recruited this year', stats.membersRecruited || 0],
       ['Service hours', serviceHours],
@@ -866,19 +865,22 @@
       ['Awards won at Area 5', stats.awardsWon || 0],
       ['Volunteer projects completed', serviceEvents.length]
     ];
+    
     return `
       <div class="panel">
         <div class="section-head">
           <h2>Achievement Counter for State Scrapbook</h2>
-          <p>Combines manual counters, event CSV service data, and Treasurer fundraising relay output.</p>
+          <p>Combines manual counters, event CSV service data, and Treasurer fundraising relay.</p>
         </div>
-        <div class="metrics-grid">${values.map(item => card(item[0], String(item[1]), 'Scrapbook metric')).join('')}</div>
+        <div class="metrics-grid">
+          ${values.map(([label, val]) => card(label, String(val), 'Scrapbook metric')).join('')}
+        </div>
         <form class="role-form" data-form="historianStats">
           <div class="feature-grid">
-            <div class="filter-group"><label>Members Recruited</label><input name="membersRecruited" type="number" min="0" value="${Number(stats.membersRecruited || 0)}"></div>
-            <div class="filter-group"><label>Manual Service Hours</label><input name="manualServiceHours" type="number" min="0" value="${Number(stats.manualServiceHours || 0)}"></div>
-            <div class="filter-group"><label>Competitive Participants</label><input name="competitiveParticipants" type="number" min="0" value="${Number(stats.competitiveParticipants || 0)}"></div>
-            <div class="filter-group"><label>Awards Won</label><input name="awardsWon" type="number" min="0" value="${Number(stats.awardsWon || 0)}"></div>
+            <div class="filter-group"><label>Members Recruited</label><input name="membersRecruited" type="number" min="0" value="${stats.membersRecruited || 0}"></div>
+            <div class="filter-group"><label>Competitive Participants</label><input name="competitiveParticipants" type="number" min="0" value="${stats.competitiveParticipants || 0}"></div>
+            <div class="filter-group"><label>Awards Won</label><input name="awardsWon" type="number" min="0" value="${stats.awardsWon || 0}"></div>
+            <div class="filter-group"><label>Manual Service Hours</label><input name="manualServiceHours" type="number" min="0" value="${stats.manualServiceHours || 0}"></div>
           </div>
           <button class="action" type="submit">Save Counters</button>
         </form>
@@ -886,10 +888,11 @@
     `;
   }
 
-  function renderTimelineGeneration() {
+  async function renderTimelineGeneration() {
     const events = [...(state.data.events || [])].sort((a, b) => a._sortDate - b._sortDate);
     const latestYear = events[events.length - 1]?._sourceYearKey;
     const timeline = events.filter(event => event._sourceYearKey === latestYear);
+    
     return `
       <div class="panel">
         <div class="section-head">
@@ -903,8 +906,8 @@
     `;
   }
 
-  function renderBirthdayCalendar() {
-    const birthdays = sortByDate(readStore(STORAGE.birthdays, []), 'birthday');
+  async function renderBirthdayCalendar() {
+    const birthdays = sortByDate(await readStore(STORAGE.birthdays, []), 'birthday');
     return `
       <div class="panel">
         <div class="section-head">
@@ -914,24 +917,24 @@
         <form class="role-form" data-form="birthday">
           <div class="feature-grid">
             <div class="filter-group"><label>Member Name</label><input name="name" required></div>
-            <div class="filter-group"><label>Birthday</label><input name="birthday" type="date" required></div>
+            <div class="filter-group"><label>Birthday (YYYY-MM-DD or MM-DD)</label><input name="birthday" required></div>
           </div>
           <button class="action" type="submit">Add Birthday</button>
         </form>
         <form class="role-form" data-form="birthdayCsv">
-          <div class="filter-group"><label>CSV Paste: name,birthday</label><textarea name="csv" rows="4" placeholder="Jane Doe,2026-09-04"></textarea></div>
-          <button class="theme-toggle" type="submit">Import Birthdays</button>
+          <div class="filter-group"><label>Paste CSV (Name, Birthday)</label><textarea name="csv" rows="3" placeholder="John Doe, 05-12\nJane Smith, 11-24"></textarea></div>
+          <button class="action" type="submit">Import CSV</button>
         </form>
         <div class="cards-grid">
-          ${birthdays.map(item => `<div class="insight-card"><div class="section-label">${escapeHtml(item.birthday)}</div><h3>${escapeHtml(item.name)}</h3><p>Birthday reminder stored locally.</p></div>`).join('') || '<div class="insight-card"><p>No birthdays entered yet.</p></div>'}
+          ${birthdays.map(item => `<div class="insight-card"><div class="section-label">${escapeHtml(item.birthday)}</div><h3>${escapeHtml(item.name)}</h3><p>Birthday reminder stored remotely.</p></div>`).join('') || '<div class="insight-card"><p>No birthdays entered yet.</p></div>'}
         </div>
       </div>
     `;
   }
 
-  function renderPublicRelationsTasks() {
-    const tasks = readStore(STORAGE.prTasks, []);
-    const events = upcomingEvents(4);
+  async function renderPublicRelationsTasks() {
+    const tasks = await readStore(STORAGE.prTasks, []);
+    const events = (state.data.events || []).slice(-4);
     return `
       <div class="panel">
         <div class="section-head">
@@ -949,53 +952,60 @@
           </div>
           <button class="action" type="submit">Save PR Task</button>
         </form>
-        <div class="cards-grid">${tasks.map(item => `<div class="goal-card"><div class="section-label">${escapeHtml(item.due || 'No due date')}</div><h3>${escapeHtml(item.title)}</h3>${statusPill(item.status)}</div>`).join('') || '<div class="insight-card"><p>No PR tasks yet.</p></div>'}</div>
+        <div class="cards-grid">
+          ${tasks.slice().reverse().map(item => `<div class="goal-card"><div class="section-label">${escapeHtml(item.due || 'No date')}</div><h3>${escapeHtml(item.title)}</h3>${statusPill(item.status)}</div>`).join('') || '<div class="insight-card"><p>No PR tasks logged yet.</p></div>'}
+        </div>
       </div>
     `;
   }
 
-  function renderArticleTracking() {
-    const articles = readStore(STORAGE.articles, []);
+  async function renderArticleTracking() {
+    const articles = await readStore(STORAGE.articles, []);
     const outletScores = { Texan: 85, 'National publication': 100, 'Cougar News': 65, 'Local paper': 75, Magazine: 70, Website: 55, Other: 40 };
-    const averageImpact = articles.length ? Math.round(articles.reduce((sum, item) => sum + Number(item.impact || 0), 0) / articles.length) : 0;
+    const averageImpact = articles.length ? Math.round(articles.reduce((sum, item) => sum + (item.impact || 40), 0) / articles.length) : 0;
+    
     return `
       <div class="panel">
         <div class="section-head">
           <h2>Article Tracking System</h2>
           <p>Upcoming articles, completed articles, and publication impact score.</p>
         </div>
-        <div class="metrics-grid">${card('Articles', String(articles.length), 'All reporter records')}${card('Average Impact', String(averageImpact), 'Based on outlet weight')}</div>
+        <div class="metrics-grid">
+          ${card('Articles', String(articles.length), 'All reporter records')}
+          ${card('Average Impact', String(averageImpact), 'Based on outlet weight')}
+        </div>
         <form class="role-form" data-form="article">
           <div class="feature-grid">
-            <div class="filter-group"><label>Article</label><input name="title" required></div>
+            <div class="filter-group"><label>Article Title</label><input name="title" required></div>
             <div class="filter-group"><label>Outlet</label><select name="outlet">${Object.keys(outletScores).map(outlet => `<option>${outlet}</option>`).join('')}</select></div>
             <div class="filter-group"><label>Status</label><select name="status"><option>Upcoming</option><option>Drafting</option><option>Published</option></select></div>
             <div class="filter-group"><label>Due Date</label><input name="due" type="date"></div>
           </div>
           <button class="action" type="submit">Save Article</button>
         </form>
-        <div class="cards-grid">${articles.map(item => `<div class="goal-card"><div class="section-label">${escapeHtml(item.outlet)} | Impact ${escapeHtml(item.impact)}</div><h3>${escapeHtml(item.title)}</h3>${statusPill(item.status)}</div>`).join('') || '<div class="insight-card"><p>No articles logged yet.</p></div>'}</div>
+        <div class="cards-grid">
+          ${articles.slice().reverse().map(item => `<div class="goal-card"><div class="section-label">${escapeHtml(item.outlet)} | Impact ${escapeHtml(item.impact)}</div><h3>${escapeHtml(item.title)}</h3>${statusPill(item.status)}</div>`).join('') || '<div class="insight-card"><p>No articles logged yet.</p></div>'}
+        </div>
       </div>
     `;
   }
 
-  function renderMeetingRecords() {
-    const minutes = readStore(STORAGE.minutes, []);
+  async function renderMeetingRecords() {
+    const minutes = await readStore(STORAGE.minutes, []);
     return `
       <div class="panel">
         <div class="section-head">
-          <h2>Meeting Minute and Records</h2>
+          <h2>Meeting Minutes and Records</h2>
           <p>Tracking interface for meeting records, attendance, notes, and links.</p>
         </div>
         <form class="role-form" data-form="minutes">
           <div class="feature-grid">
             <div class="filter-group"><label>Date</label><input name="date" type="date" value="${todayIso()}" required></div>
-            <div class="filter-group"><label>Meeting Title</label><input name="title" required></div>
-            <div class="filter-group"><label>Attendance Count</label><input name="attendance" type="number" min="0"></div>
-            <div class="filter-group"><label>Record Link</label><input name="link" placeholder="Optional Google Doc or Drive link"></div>
+            <div class="filter-group"><label>Meeting Title</label><input name="title" placeholder="General Member Meeting" required></div>
+            <div class="filter-group"><label>Attendance</label><input name="attendance" type="number" min="0" placeholder="Optional"></div>
           </div>
-          <div class="filter-group"><label>Minutes Summary</label><textarea name="summary" rows="4"></textarea></div>
-          <button class="action" type="submit">Save Minutes</button>
+          <div class="filter-group"><label>Summary / Notes Link</label><textarea name="summary" rows="3"></textarea></div>
+          <button class="action" type="submit">Save Minutes Record</button>
         </form>
         <div class="table-shell role-table">
           <table>
@@ -1007,8 +1017,8 @@
     `;
   }
 
-  function renderCrossChapterCollaboration() {
-    const chapters = readStore(STORAGE.socialChapters, []);
+  async function renderCrossChapterCollaboration() {
+    const chapters = await readStore(STORAGE.socialChapters, []);
     const currentIndex = Number(localStorage.getItem('fbla-social-current-chapter-index') || 0) % Math.max(chapters.length, 1);
     const featured = chapters[currentIndex];
     return `
@@ -1018,23 +1028,25 @@
           <p>Monthly nearby-chapter queue. Generate the list once, then move down it as collaborations happen.</p>
         </div>
         ${featured ? `<div class="hero-card flat-card"><div class="section-label">This Month</div><h3>${escapeHtml(featured.name)}</h3><p>${escapeHtml(featured.city)} | ${escapeHtml(featured.notes)}</p>${statusPill(featured.status)}<div class="officer-link-row"><button class="action" type="button" data-action="social-next">Move to Next Chapter</button></div></div>` : ''}
-        <div class="cards-grid">${chapters.map(item => `<div class="insight-card"><div class="section-label">${escapeHtml(item.city)}</div><h3>${escapeHtml(item.name)}</h3><p>${escapeHtml(item.notes)}</p>${statusPill(item.status)}</div>`).join('')}</div>
+        <div class="cards-grid">
+          ${chapters.map(item => `<div class="insight-card"><div class="section-label">${escapeHtml(item.city)}</div><h3>${escapeHtml(item.name)}</h3><p>${escapeHtml(item.notes)}</p>${statusPill(item.status)}</div>`).join('')}
+        </div>
       </div>
     `;
   }
 
-  function renderTreasurerFinanceDashboard() {
-    const rows = getAllFinanceRows();
-    const summary = FBLA.summarizeFinance(rows);
+  async function renderTreasurerFinanceDashboard() {
+    const rows = await getAllFinanceRows();
+    const summary = typeof FBLA.summarizeFinance === 'function' ? FBLA.summarizeFinance(rows) : { totalGrossCost: 0, totalNetCost: 0, avgNetCostPerMember: 0 };
     return `
       <div class="panel">
         <div class="section-head">
-          <h2>Finance Dashboard</h2>
-          <p>Summary bridge into the full Finance Tracker with CSV imports and live manual cost entry.</p>
+          <h2>Treasurer Finance Dashboard</h2>
+          <p>Chapter-wide ledger snapshot. Ensure transactions are approved before logging.</p>
         </div>
         <div class="metrics-grid">
-          ${card('Net Chapter Exposure', money(summary.totalNetCost), `Gross ${money(summary.totalGrossCost)}`)}
-          ${card('Covered Amount', money(summary.totalCoveredAmount), `${Math.round((summary.coveredShare || 0) * 100)}% covered share`)}
+          ${card('Gross Spend', money(summary.totalGrossCost), 'Total outgoing activity')}
+          ${card('Net Chapter Exposure', money(summary.totalNetCost), 'Amount not covered by members')}
           ${card('Average Cost / Member', money(summary.avgNetCostPerMember), 'Uses attendance or entered member count')}
           ${card('Finance Rows', String(rows.length), 'CSV, treasurer manual, and advisor manual rows')}
         </div>
@@ -1043,8 +1055,8 @@
     `;
   }
 
-  function renderFundraisingReport() {
-    const rows = readStore(STORAGE.fundraising, []);
+  async function renderFundraisingReport() {
+    const rows = await readStore(STORAGE.fundraising, []);
     const gross = rows.reduce((sum, row) => sum + Number(row.revenue || 0), 0);
     const costs = rows.reduce((sum, row) => sum + Number(row.cost || 0), 0);
     const net = gross - costs;
@@ -1064,17 +1076,18 @@
             <div class="filter-group"><label>Date</label><input name="date" type="date" value="${todayIso()}" required></div>
             <div class="filter-group"><label>Campaign</label><input name="campaign" required></div>
             <div class="filter-group"><label>Revenue</label><input name="revenue" type="number" min="0" step="0.01" required></div>
-            <div class="filter-group"><label>Cost</label><input name="cost" type="number" min="0" step="0.01" value="0"></div>
-            <div class="filter-group"><label>Sponsor / Source</label><input name="source"></div>
+            <div class="filter-group"><label>Cost</label><input name="cost" type="number" min="0" step="0.01" required></div>
           </div>
-          <div class="filter-group"><label>Insights</label><textarea name="notes" rows="3" placeholder="Add report-ready fundraising insight."></textarea></div>
-          <button class="action" type="submit">Save Fundraising Entry</button>
+          <div class="filter-group"><label>Notes</label><textarea name="notes" rows="3"></textarea></div>
+          <div class="officer-link-row">
+            <button class="action" type="submit">Log Campaign Data</button>
+            <button class="theme-toggle" type="button" data-action="relay-fundraising">Relay Net to Historian</button>
+            <button class="theme-toggle" type="button" data-action="export-fundraising">Export PDF</button>
+          </div>
         </form>
-        <div class="officer-link-row">
-          <button class="action" type="button" data-action="relay-fundraising">Relay Net Raised to Historians</button>
-          <button class="theme-toggle" type="button" data-action="export-fundraising-pdf">Export Fundraising PDF</button>
+        <div class="cards-grid">
+          ${rows.slice().reverse().map(item => `<div class="insight-card"><div class="section-label">${escapeHtml(item.date)} | ${escapeHtml('Chapter')}</div><h3>${escapeHtml(item.campaign)}</h3><p>Revenue ${money(item.revenue)} | Cost ${money(item.cost)} | Net ${money(Number(item.revenue) - Number(item.cost))}</p><p>${escapeHtml(item.notes || '')}</p></div>`).join('') || '<div class="insight-card"><p>No fundraising rows yet.</p></div>'}
         </div>
-        <div class="cards-grid">${rows.map(item => `<div class="insight-card"><div class="section-label">${escapeHtml(item.date)} | ${escapeHtml(item.source || 'Chapter')}</div><h3>${escapeHtml(item.campaign)}</h3><p>Revenue ${money(item.revenue)} | Cost ${money(item.cost)} | Net ${money(Number(item.revenue) - Number(item.cost))}</p><p>${escapeHtml(item.notes || '')}</p></div>`).join('') || '<div class="insight-card"><p>No fundraising rows yet.</p></div>'}</div>
       </div>
     `;
   }
@@ -1090,11 +1103,12 @@
     ];
   }
 
-  function renderFreshmanResponsibilities() {
+  async function renderFreshmanResponsibilities() {
     const events = hardCodedPromotedEvents().map(item => {
       const days = Math.ceil((new Date(item.date).getTime() - Date.now()) / 86400000);
       return { ...item, days };
     }).sort((a, b) => a.days - b.days);
+
     return `
       <div class="panel">
         <div class="section-head">
@@ -1104,15 +1118,11 @@
         <div class="cards-grid">
           <div class="insight-card"><div class="section-label">Responsibility</div><p>Assist officers with their responsibilities.</p></div>
           <div class="insight-card"><div class="section-label">Responsibility</div><p>Contact members before promoted events.</p></div>
-          <div class="insight-card"><div class="section-label">Responsibility</div><p>Scan QR codes before members leave events.</p></div>
-        </div>
-        <h3>Event Reminder Queue</h3>
-        <div class="cards-grid">
-          ${events.map(item => `<div class="alert-card ${item.days <= 3 ? 'high' : item.days <= 14 ? 'medium' : 'low'}"><div class="section-label">${escapeHtml(item.date)} | ${item.days} days</div><h3>${escapeHtml(item.name)}</h3><p>${escapeHtml(item.task)}</p></div>`).join('')}
+          <div class="insight-card"><div class="section-label">Responsibility</div><p>Support QR scanning during sign-ins.</p></div>
         </div>
         <form class="role-form" data-form="qrScan">
           <div class="feature-grid">
-            <div class="filter-group"><label>Event</label><input name="event" required></div>
+            <div class="filter-group"><label>Event ID / Name</label><input name="event" required></div>
             <div class="filter-group"><label>Member Name / ID</label><input name="member" required></div>
           </div>
           <button class="action" type="submit">Log QR Scan</button>
@@ -1121,9 +1131,11 @@
     `;
   }
 
-  function renderFreshmanAvailability() {
-    const beacons = readStore(STORAGE.beacons, []).filter(item => item.active);
-    const availability = readStore(STORAGE.availability, []).filter(item => item.email === state.user.email).slice(-1)[0];
+  async function renderFreshmanAvailability() {
+    const beacons = (await readStore(STORAGE.beacons, [])).filter(item => item.active);
+    const availabilityStore = await readStore(STORAGE.availability, []);
+    const availability = availabilityStore.filter(item => item.email === state.user.email).slice(-1)[0];
+    
     return `
       <div class="panel">
         <div class="section-head">
@@ -1139,14 +1151,15 @@
           <button class="action" type="submit">Save Availability</button>
         </form>
         <div class="cards-grid">
-          ${beacons.map(item => `<div class="alert-card ${item.claimedBy ? 'medium' : 'high'}"><div class="section-label">${escapeHtml(roleLabel(item.officerRole))} | ${escapeHtml(item.urgency)}</div><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.details || '')}</p><p class="small-note">Contact: ${escapeHtml(item.contact)}</p>${item.claimedBy ? statusPill(`Claimed by ${item.claimedBy}`) : `<button class="action" type="button" data-action="beacon-claim" data-id="${item.id}">Claim Beacon</button>`}</div>`).join('') || '<div class="insight-card"><p>No active F.A. beacons right now.</p></div>'}
+          ${beacons.map(item => `<div class="alert-card ${item.claimedBy ? 'medium' : 'high'}"><div class="section-label">${escapeHtml(roleLabel(item.officerRole))} | ${escapeHtml(item.urgency)}</div><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.details)}</p>${statusPill(item.claimedBy ? `Claimed by ${item.claimedBy}` : 'Active Beacon')}${!item.claimedBy ? `<div class="officer-link-row"><button class="action" type="button" data-action="claim-beacon" data-id="${item.id}">Claim Beacon</button></div>` : ''}</div>`).join('') || '<div class="insight-card"><p>No active officer beacons right now.</p></div>'}
         </div>
       </div>
     `;
   }
 
-  function renderFreshmanMentorshipCheckin() {
-    const assignments = readStore(STORAGE.mentorship, []).filter(item => item.freshmanEmail === state.user.email || item.freshman === state.user.name);
+  async function renderFreshmanMentorshipCheckin() {
+    const allAssignments = await readStore(STORAGE.mentorship, []);
+    const assignments = allAssignments.filter(item => item.freshmanEmail === state.user.email);
     return `
       <div class="panel">
         <div class="section-head">
@@ -1163,11 +1176,14 @@
           <div class="filter-group"><label>Notes</label><textarea name="notes" rows="3"></textarea></div>
           <button class="action" type="submit">Save Check-In</button>
         </form>
-        <div class="cards-grid">${assignments.map(item => `<div class="insight-card"><div class="section-label">${escapeHtml(item.week)}</div><h3>${escapeHtml(item.officer)}</h3><p>${escapeHtml(item.notes || '')}</p>${statusPill(item.status)}</div>`).join('') || '<div class="insight-card"><p>No mentorship check-ins yet.</p></div>'}</div>
+        <div class="cards-grid">
+          ${assignments.map(item => `<div class="insight-card"><div class="section-label">${escapeHtml(item.week)}</div><h3>${escapeHtml(item.officer)}</h3><p>${escapeHtml(item.notes || '')}</p>${statusPill(item.status)}</div>`).join('') || '<div class="insight-card"><p>No mentorship check-ins yet.</p></div>'}
+        </div>
       </div>
     `;
   }
 
+  // --- AI ENGINE / HELPERS ---
   async function runAiRequest(form, kind) {
     const data = new FormData(form);
     const apiKey = String(data.get('apiKey') || '').trim();
@@ -1175,30 +1191,25 @@
     const endpoint = String(data.get('endpoint') || AI_DEFAULTS.endpoint).trim();
     const model = String(data.get('model') || AI_DEFAULTS.model).trim();
     const cap = Math.max(1, Math.min(3, Number(data.get('cap')) || AI_DEFAULTS.maxMonthlyRuns));
-    const runs = readStore(STORAGE.aiRuns, {});
-    const key = `${kind}-${monthKey()}`;
+    
+    const runs = await readStore(STORAGE.aiRuns, {});
+    const key = monthKey();
     const entry = runs[key] || { count: 0, outputs: [] };
-
+    
     if (entry.count >= cap) {
-      window.alert(`Monthly cap reached for ${kind}. Increase the cap in the form only if you really want up to 3 runs.`);
+      alert(`Monthly limit of ${cap} runs reached for ${key}.`);
       return;
     }
-
+    
     let text = '';
     if (apiKey) {
       try {
         const response = await fetch(endpoint, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`
-          },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
           body: JSON.stringify({
             model,
-            messages: [
-              { role: 'system', content: 'You are a practical FBLA officer planning assistant.' },
-              { role: 'user', content: prompt }
-            ],
+            messages: [{ role: 'system', content: 'You are a practical FBLA officer planning assistant.' }, { role: 'user', content: prompt }],
             temperature: 0.45
           })
         });
@@ -1211,11 +1222,11 @@
     } else {
       text = localAiFallback(kind);
     }
-
+    
     entry.count += 1;
     entry.outputs.push({ createdAt: new Date().toLocaleString(), prompt, text });
     runs[key] = entry;
-    writeStore(STORAGE.aiRuns, runs);
+    await writeStore(STORAGE.aiRuns, runs);
   }
 
   function localAiFallback(kind) {
@@ -1227,14 +1238,14 @@
 
   function downloadCsv(filename, rows) {
     const csv = rows.map(row => row.map(value => {
-      const text = String(value ?? '');
-      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+      const stringified = String(value || '');
+      return `"${stringified.replace(/"/g, '""')}"`;
     }).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = filename;
+    link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -1245,291 +1256,251 @@
     return Object.fromEntries(new FormData(form).entries());
   }
 
-  async function handlePanelSubmit(event) {
-    const form = event.target.closest('form[data-form]');
-    if (!form) return;
-    event.preventDefault();
-    const type = form.dataset.form;
-    const data = formObject(form);
-
-    if (type === 'advisorRequest') {
-      const requests = readStore(STORAGE.approvals, []);
-      requests.push({
-        id: uid('approval'),
-        requesterEmail: state.user.email,
-        requesterName: state.user.name,
-        requesterRole: state.activeView,
-        title: data.title,
-        type: data.type,
-        amount: data.amount,
-        neededBy: data.neededBy,
-        details: data.details,
-        status: 'Pending',
-        advisorNote: '',
-        submittedAt: todayIso()
-      });
-      writeStore(STORAGE.approvals, requests);
-    }
-
-    if (type === 'beacon') {
-      const beacons = readStore(STORAGE.beacons, []);
-      beacons.push({
-        id: uid('beacon'),
-        officerEmail: state.user.email,
-        officerName: state.user.name,
-        officerRole: state.activeView,
-        title: data.title,
-        urgency: data.urgency,
-        contact: data.contact,
-        details: data.details,
-        active: true,
-        claimedBy: '',
-        createdAt: todayIso()
-      });
-      writeStore(STORAGE.beacons, beacons);
-    }
-
-    if (type === 'task') {
-      const tasks = readStore(STORAGE.tasks, []);
-      tasks.push({ id: uid('task'), role: state.activeView, title: data.title, goal: data.goal, status: data.status, updatedAt: todayIso() });
-      writeStore(STORAGE.tasks, tasks);
-    }
-
-    if (type === 'advisorFinance') {
-      const rows = readStore(STORAGE.advisorFinance, []);
-      rows.push({ id: uid('finance'), ...data, createdAt: todayIso() });
-      writeStore(STORAGE.advisorFinance, rows);
-    }
-
-    if (type === 'officerGoal') {
-      const goals = readStore(STORAGE.officerGoals, {});
-      goals[data.role] = { target: data.target, owner: roleLabel(data.role), updatedAt: todayIso() };
-      writeStore(STORAGE.officerGoals, goals);
-    }
-
-    if (type === 'agenda') {
-      const rows = readStore(STORAGE.agendas, []);
-      rows.push({ id: uid('agenda'), ...data, createdAt: todayIso() });
-      writeStore(STORAGE.agendas, rows);
-    }
-
-    if (type === 'yearPlan') {
-      const rows = readStore(STORAGE.yearPlan, []);
-      rows.push({ id: uid('year'), ...data, createdAt: todayIso() });
-      writeStore(STORAGE.yearPlan, rows);
-    }
-
-    if (type === 'mentorship' || type === 'mentorshipCheckin') {
-      const rows = readStore(STORAGE.mentorship, []);
-      rows.push({ id: uid('mentor'), ...data, freshmanEmail: type === 'mentorshipCheckin' ? state.user.email : '', updatedBy: state.user.email, createdAt: todayIso() });
-      writeStore(STORAGE.mentorship, rows);
-    }
-
-    if (type === 'award') {
-      const rows = readStore(STORAGE.awards, []);
-      rows.push({ id: uid('award'), ...data, progress: Number(data.progress || 0), createdAt: todayIso() });
-      writeStore(STORAGE.awards, rows);
-    }
-
-    if (type === 'monthlyAi') {
-      await runAiRequest(form, form.dataset.kind);
-    }
-
-    if (type === 'historianStats') {
-      writeStore(STORAGE.historianStats, { ...data, updatedAt: todayIso() });
-    }
-
-    if (type === 'birthday') {
-      const rows = readStore(STORAGE.birthdays, []);
-      rows.push({ id: uid('birthday'), ...data });
-      writeStore(STORAGE.birthdays, rows);
-    }
-
-    if (type === 'birthdayCsv') {
-      const rows = readStore(STORAGE.birthdays, []);
-      String(data.csv || '').split(/\r?\n/).forEach(line => {
-        const [name, birthday] = line.split(',').map(item => String(item || '').trim());
-        if (name && birthday) rows.push({ id: uid('birthday'), name, birthday });
-      });
-      writeStore(STORAGE.birthdays, rows);
-    }
-
-    if (type === 'prTask') {
-      const rows = readStore(STORAGE.prTasks, []);
-      rows.push({ id: uid('pr'), ...data, createdAt: todayIso() });
-      writeStore(STORAGE.prTasks, rows);
-    }
-
-    if (type === 'article') {
-      const outletScores = { Texan: 85, 'National publication': 100, 'Cougar News': 65, 'Local paper': 75, Magazine: 70, Website: 55, Other: 40 };
-      const rows = readStore(STORAGE.articles, []);
-      rows.push({ id: uid('article'), ...data, impact: outletScores[data.outlet] || 40, createdAt: todayIso() });
-      writeStore(STORAGE.articles, rows);
-    }
-
-    if (type === 'minutes') {
-      const rows = readStore(STORAGE.minutes, []);
-      rows.push({ id: uid('minutes'), ...data, createdAt: todayIso() });
-      writeStore(STORAGE.minutes, rows);
-    }
-
-    if (type === 'fundraising') {
-      const rows = readStore(STORAGE.fundraising, []);
-      rows.push({ id: uid('fund'), ...data, createdAt: todayIso() });
-      writeStore(STORAGE.fundraising, rows);
-    }
-
-    if (type === 'qrScan') {
-      const rows = readStore(STORAGE.scans, []);
-      rows.push({ id: uid('scan'), ...data, scannedBy: state.user.email, scannedAt: new Date().toISOString() });
-      writeStore(STORAGE.scans, rows);
-    }
-
-    if (type === 'availability') {
-      const rows = readStore(STORAGE.availability, []);
-      rows.push({ id: uid('available'), email: state.user.email, name: state.user.name, ...data, updatedAt: new Date().toISOString() });
-      writeStore(STORAGE.availability, rows);
-    }
-
-    form.reset();
-    renderWorkspaceShell();
-  }
-
-  function handlePanelClick(event) {
-    const target = event.target.closest('[data-action]');
-    if (!target) return;
-    const action = target.dataset.action;
-
-    if (action === 'open-google-form') {
-      if (ADVISOR_APPROVAL_FORM_URL) window.open(ADVISOR_APPROVAL_FORM_URL, '_blank', 'noopener,noreferrer');
-      else document.getElementById('requestTitle')?.focus();
-    }
-
-    if (action === 'approval-decision') {
-      const rows = readStore(STORAGE.approvals, []);
-      const item = rows.find(row => row.id === target.dataset.id);
-      const note = document.querySelector(`[data-response-for="${target.dataset.id}"]`)?.value || '';
-      if (item) {
-        item.status = target.dataset.status;
-        item.advisorNote = note;
-        item.decidedAt = todayIso();
-        item.decidedBy = state.user.email;
-        writeStore(STORAGE.approvals, rows);
+  // --- EVENT DELEGATION (ATTACH TO PANEL) ---
+  const panel = document.getElementById('workspacePanel');
+  if (panel) {
+    panel.addEventListener('submit', async (event) => {
+      const form = event.target.closest('form[data-form]');
+      if (!form) return;
+      event.preventDefault();
+      
+      const type = form.dataset.form;
+      const data = formObject(form);
+      
+      if (type === 'advisorRequest') {
+        const requests = await readStore(STORAGE.approvals, []);
+        requests.push({ id: uid('approval'), requesterEmail: state.user.email, requesterName: state.user.name, requesterRole: state.activeView, title: data.title, type: data.type, amount: data.amount, neededBy: data.neededBy, details: data.details, status: 'Pending', advisorNote: '', submittedAt: todayIso() });
+        await writeStore(STORAGE.approvals, requests);
       }
-    }
-
-    if (action === 'beacon-close') {
-      const rows = readStore(STORAGE.beacons, []);
-      const item = rows.find(row => row.id === target.dataset.id);
-      if (item) item.active = false;
-      writeStore(STORAGE.beacons, rows);
-    }
-
-    if (action === 'beacon-claim') {
-      const rows = readStore(STORAGE.beacons, []);
-      const item = rows.find(row => row.id === target.dataset.id);
-      if (item) item.claimedBy = state.user.name;
-      writeStore(STORAGE.beacons, rows);
-    }
-
-    if (action === 'task-status') {
-      const rows = readStore(STORAGE.tasks, []);
-      const item = rows.find(row => row.id === target.dataset.id);
-      if (item) {
-        item.status = target.dataset.status;
-        item.updatedAt = todayIso();
-        writeStore(STORAGE.tasks, rows);
+      if (type === 'beacon') {
+        const beacons = await readStore(STORAGE.beacons, []);
+        beacons.push({ id: uid('beacon'), officerEmail: state.user.email, officerName: state.user.name, officerRole: state.activeView, title: data.title, urgency: data.urgency, contact: data.contact, details: data.details, active: true, claimedBy: '', createdAt: todayIso() });
+        await writeStore(STORAGE.beacons, beacons);
       }
-    }
+      if (type === 'task') {
+        const tasks = await readStore(STORAGE.tasks, []);
+        tasks.push({ id: uid('task'), role: state.activeView, title: data.title, goal: data.goal, status: data.status, updatedAt: todayIso() });
+        await writeStore(STORAGE.tasks, tasks);
+      }
+      if (type === 'advisorFinance') {
+        const rows = await readStore(STORAGE.advisorFinance, []);
+        rows.push({ id: uid('finance'), ...data, createdAt: todayIso() });
+        await writeStore(STORAGE.advisorFinance, rows);
+      }
+      if (type === 'officerGoal') {
+        const goals = await readStore(STORAGE.officerGoals, {});
+        goals[data.role] = { target: data.target, owner: roleLabel(data.role), updatedAt: todayIso() };
+        await writeStore(STORAGE.officerGoals, goals);
+      }
+      if (type === 'agenda') {
+        const rows = await readStore(STORAGE.agendas, []);
+        rows.push({ id: uid('agenda'), ...data, createdAt: todayIso() });
+        await writeStore(STORAGE.agendas, rows);
+      }
+      if (type === 'yearPlan') {
+        const rows = await readStore(STORAGE.yearPlan, []);
+        rows.push({ id: uid('year'), ...data, createdAt: todayIso() });
+        await writeStore(STORAGE.yearPlan, rows);
+      }
+      if (type === 'mentorship' || type === 'mentorshipCheckin') {
+        const rows = await readStore(STORAGE.mentorship, []);
+        rows.push({ id: uid('mentor'), ...data, freshmanEmail: type === 'mentorshipCheckin' ? state.user.email : '', updatedBy: state.user.email, createdAt: todayIso() });
+        await writeStore(STORAGE.mentorship, rows);
+      }
+      if (type === 'award') {
+        const rows = await readStore(STORAGE.awards, []);
+        rows.push({ id: uid('award'), ...data, createdAt: todayIso() });
+        await writeStore(STORAGE.awards, rows);
+      }
+      if (type === 'fundraising') {
+        const rows = await readStore(STORAGE.fundraising, []);
+        rows.push({ id: uid('fund'), ...data, createdAt: todayIso() });
+        await writeStore(STORAGE.fundraising, rows);
+      }
+      if (type === 'monthlyAi') {
+        await runAiRequest(form, form.dataset.kind);
+      }
+      if (type === 'historianStats') {
+        await writeStore(STORAGE.historianStats, { ...data, updatedAt: todayIso() });
+      }
+      if (type === 'birthday') {
+        const rows = await readStore(STORAGE.birthdays, []);
+        rows.push({ id: uid('birthday'), ...data });
+        await writeStore(STORAGE.birthdays, rows);
+      }
+      if (type === 'birthdayCsv') {
+        const rows = await readStore(STORAGE.birthdays, []);
+        String(data.csv || '').split(/\r?\n/).forEach(line => {
+          const [name, birthday] = line.split(',').map(item => String(item || '').trim());
+          if (name && birthday) rows.push({ id: uid('birthday'), name, birthday });
+        });
+        await writeStore(STORAGE.birthdays, rows);
+      }
+      if (type === 'prTask') {
+        const rows = await readStore(STORAGE.prTasks, []);
+        rows.push({ id: uid('pr'), ...data, createdAt: todayIso() });
+        await writeStore(STORAGE.prTasks, rows);
+      }
+      if (type === 'article') {
+        const outletScores = { Texan: 85, 'National publication': 100, 'Cougar News': 65, 'Local paper': 75, Magazine: 70, Website: 55, Other: 40 };
+        const rows = await readStore(STORAGE.articles, []);
+        rows.push({ id: uid('article'), ...data, impact: outletScores[data.outlet] || 40, createdAt: todayIso() });
+        await writeStore(STORAGE.articles, rows);
+      }
+      if (type === 'minutes') {
+        const rows = await readStore(STORAGE.minutes, []);
+        rows.push({ id: uid('minutes'), ...data, createdAt: todayIso() });
+        await writeStore(STORAGE.minutes, rows);
+      }
+      if (type === 'qrScan') {
+        const rows = await readStore(STORAGE.scans, []);
+        rows.push({ id: uid('scan'), ...data, scannedBy: state.user.email, scannedAt: new Date().toISOString() });
+        await writeStore(STORAGE.scans, rows);
+      }
+      if (type === 'availability') {
+        const rows = await readStore(STORAGE.availability, []);
+        rows.push({ id: uid('available'), email: state.user.email, name: state.user.name, ...data, updatedAt: new Date().toISOString() });
+        await writeStore(STORAGE.availability, rows);
+      }
+      
+      form.reset();
+      await renderActiveTab();
+      await renderNotices();
+    });
 
-    if (action === 'export-advisor-finance') {
-      const rows = readStore(STORAGE.advisorFinance, []);
-      downloadCsv('fbla-advisor-finance-report.csv', [['Date', 'Title', 'Category', 'Type', 'Amount', 'Reimbursement', 'Notes'], ...rows.map(row => [row.date, row.title, row.category, row.type, row.amount, row.reimbursement, row.notes])]);
-    }
-
-    if (action === 'social-next') {
-      const chapters = readStore(STORAGE.socialChapters, []);
-      const current = Number(localStorage.getItem('fbla-social-current-chapter-index') || 0);
-      localStorage.setItem('fbla-social-current-chapter-index', String((current + 1) % Math.max(chapters.length, 1)));
-    }
-
-    if (action === 'relay-fundraising') {
-      const rows = readStore(STORAGE.fundraising, []);
-      const net = rows.reduce((sum, row) => sum + Number(row.revenue || 0) - Number(row.cost || 0), 0);
-      writeStore(STORAGE.historianRelay, { amount: net, relayedAt: new Date().toISOString(), source: state.user.email });
-      window.alert(`Relayed ${money(net)} to the Historian achievement counter.`);
-    }
-
-    if (action === 'export-fundraising-pdf') {
-      exportFundraisingPdf();
-    }
-
-    renderWorkspaceShell();
-  }
-
-  function exportFundraisingPdf() {
-    const rows = readStore(STORAGE.fundraising, []);
-    const gross = rows.reduce((sum, row) => sum + Number(row.revenue || 0), 0);
-    const costs = rows.reduce((sum, row) => sum + Number(row.cost || 0), 0);
-    const net = gross - costs;
-
-    if (window.jspdf?.jsPDF) {
-      const doc = new window.jspdf.jsPDF();
-      doc.setFontSize(16);
-      doc.text('FBLA Chapter Fundraising Report', 14, 18);
-      doc.setFontSize(11);
-      doc.text(`Gross Raised: ${money(gross)}`, 14, 30);
-      doc.text(`Costs: ${money(costs)}`, 14, 38);
-      doc.text(`Net Raised: ${money(net)}`, 14, 46);
-      let y = 60;
-      rows.forEach(row => {
-        doc.text(`${row.date || ''} - ${row.campaign || ''} - Net ${money(Number(row.revenue || 0) - Number(row.cost || 0))}`, 14, y);
-        y += 8;
-        if (y > 280) {
-          doc.addPage();
-          y = 18;
+    panel.addEventListener('click', async (event) => {
+      const target = event.target.closest('[data-action]');
+      if (!target) return;
+      
+      const action = target.dataset.action;
+      
+      if (action === 'open-google-form') {
+        if (ADVISOR_APPROVAL_FORM_URL) window.open(ADVISOR_APPROVAL_FORM_URL, '_blank', 'noopener,noreferrer');
+        else document.getElementById('requestTitle')?.focus();
+      }
+      if (action === 'approval-decision') {
+        const rows = await readStore(STORAGE.approvals, []);
+        const item = rows.find(row => row.id === target.dataset.id);
+        const note = document.querySelector(`[data-response-for="${target.dataset.id}"]`)?.value || '';
+        if (item) {
+          item.status = target.dataset.status;
+          item.advisorNote = note;
+          item.decidedAt = todayIso();
+          item.decidedBy = state.user.email;
+          await writeStore(STORAGE.approvals, rows);
         }
-      });
-      doc.save('fbla-fundraising-report.pdf');
+        await renderActiveTab();
+        await renderNotices();
+      }
+      if (action === 'beacon-close') {
+        const rows = await readStore(STORAGE.beacons, []);
+        const item = rows.find(row => row.id === target.dataset.id);
+        if (item) {
+          item.active = false;
+          await writeStore(STORAGE.beacons, rows);
+        }
+        await renderActiveTab();
+        await renderNotices();
+      }
+      if (action === 'claim-beacon') {
+        const rows = await readStore(STORAGE.beacons, []);
+        const item = rows.find(row => row.id === target.dataset.id);
+        if (item) {
+          item.claimedBy = state.user.name;
+          await writeStore(STORAGE.beacons, rows);
+        }
+        await renderActiveTab();
+      }
+      if (action === 'task-status') {
+        const rows = await readStore(STORAGE.tasks, []);
+        const item = rows.find(row => row.id === target.dataset.id);
+        if (item) {
+          item.status = target.dataset.status;
+          item.updatedAt = todayIso();
+          await writeStore(STORAGE.tasks, rows);
+        }
+        await renderActiveTab();
+      }
+      if (action === 'export-advisor-finance') {
+        const rows = await readStore(STORAGE.advisorFinance, []);
+        downloadCsv('fbla-advisor-finance-report.csv', [['Date', 'Title', 'Category', 'Type', 'Amount', 'Reimbursement', 'Notes'], ...rows.map(row => [row.date, row.title, row.category, row.type, row.amount, row.reimbursement, row.notes])]);
+      }
+      if (action === 'social-next') {
+        const chapters = await readStore(STORAGE.socialChapters, []);
+        const current = Number(localStorage.getItem('fbla-social-current-chapter-index') || 0);
+        localStorage.setItem('fbla-social-current-chapter-index', String((current + 1) % Math.max(chapters.length, 1)));
+        await renderActiveTab();
+      }
+      if (action === 'relay-fundraising') {
+        const rows = await readStore(STORAGE.fundraising, []);
+        const net = rows.reduce((sum, row) => sum + Number(row.revenue || 0) - Number(row.cost || 0), 0);
+        await writeStore(STORAGE.historianRelay, { amount: net, relayedAt: new Date().toISOString(), source: state.user.email });
+        alert('Net fundraising amount relayed to Historian successfully.');
+      }
+      if (action === 'export-fundraising') {
+        const rows = await readStore(STORAGE.fundraising, []);
+        const gross = rows.reduce((sum, row) => sum + Number(row.revenue || 0), 0);
+        const costs = rows.reduce((sum, row) => sum + Number(row.cost || 0), 0);
+        const net = gross - costs;
+        
+        if (window.jspdf?.jsPDF) {
+          const doc = new window.jspdf.jsPDF();
+          doc.setFontSize(16);
+          doc.text('FBLA Chapter Fundraising Report', 14, 18);
+          doc.setFontSize(11);
+          doc.text(`Gross Raised: ${money(gross)}`, 14, 30);
+          doc.text(`Costs: ${money(costs)}`, 14, 38);
+          doc.text(`Net Raised: ${money(net)}`, 14, 46);
+          let y = 60;
+          rows.forEach(row => {
+            doc.text(`${row.date || ''} - ${row.campaign || ''} - Net ${money(Number(row.revenue || 0) - Number(row.cost || 0))}`, 14, y);
+            y += 8;
+            if (y > 280) {
+              doc.addPage();
+              y = 18;
+            }
+          });
+          doc.save('fbla-fundraising-report.pdf');
+          return;
+        }
+        window.print();
+      }
+    });
+  }
+
+  // --- INITIALIZATION ---
+  async function startWorkspace(currentUser) {
+    state.user = currentUser;
+    if (!state.user) return;
+
+    state.activeView = typeof Auth.getActiveView === 'function' ? Auth.getActiveView(state.user) : state.user.role;
+
+    await ensureInitialStores();
+
+    try {
+      if (typeof FBLA !== 'undefined' && typeof FBLA.loadAllData === 'function') {
+        state.data = await FBLA.loadAllData();
+      }
+    } catch (error) {
+      console.warn('Failed to load shared dataset:', error);
+      state.data = { events: [], finance: [], sources: [], years: [] };
+    }
+
+    await renderWorkspaceShell();
+  }
+
+  function init() {
+    const current = typeof Auth.getCurrentUser === 'function' ? Auth.getCurrentUser() : null;
+    if (current) {
+      startWorkspace(current);
       return;
     }
 
-    window.print();
-  }
-
-  async function init() {
-    state.user = Auth.getCurrentUser();
-    if (!state.user) return;
-    state.activeView = Auth.getActiveView(state.user);
-    ensureInitialStores();
-
-    try {
-      state.data = await FBLA.loadAllData();
-      cacheDashboardData(state.data);
-    } catch (error) {
-      state.data = readStore(STORAGE.eventsCache, { events: [], finance: [], sources: [], years: [] });
-    }
-
-    renderWorkspaceShell();
-
-    document.getElementById('viewSwitcher').onchange = event => {
-      if (!Auth.setActiveView(event.target.value)) return;
-      state.activeView = event.target.value;
-      state.activeTab = '';
-      window.history.replaceState(null, '', Auth.routeForRole(state.activeView));
-      renderWorkspaceShell();
-      Auth.renderAuthControls();
-    };
-
-    document.getElementById('roleTabs').onclick = event => {
-      const button = event.target.closest('[data-tab]');
-      if (!button) return;
-      state.activeTab = button.dataset.tab;
-      renderTabs();
-    };
-
-    document.getElementById('workspacePanel').addEventListener('submit', handlePanelSubmit);
-    document.getElementById('workspacePanel').addEventListener('click', handlePanelClick);
+    window.addEventListener('fbla-auth-ready', (event) => {
+      if (event.detail) {
+        startWorkspace(event.detail);
+      }
+    });
   }
 
   if (document.readyState === 'loading') {

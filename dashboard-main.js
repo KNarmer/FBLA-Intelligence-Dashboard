@@ -173,7 +173,7 @@ function renderRecommendations(events) {
   document.getElementById('recommendationList').innerHTML = FBLA.buildRecommendations(events).map(item => `<div class="insight-card"><div class="section-label">${item.title}</div><p>${item.detail}</p></div>`).join('');
 }
 
-//function renderOfficerCommandGrid() {
+function renderOfficerCommandGrid() {
   const sections = [
     {
       id: 'president-tools',
@@ -386,7 +386,7 @@ function renderRecommendations(events) {
       </div>
     </article>
   `).join('');
-//}
+}
 
 function renderBestWorst(events) {
   const insights = FBLA.buildEventInsights(events);
