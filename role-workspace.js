@@ -35,9 +35,42 @@
   };
 
   const SERVICE_ENGINE_PROMPT = [
-    'You are helping a high school FBLA Community Service Officer plan the next month.',
-    'Generate 3 service opportunities with event title, partner type, member roles, outreach pitch, supplies, timeline, risks, and measurable impact.',
-    'Make the ideas realistic for a Katy/Houston-area chapter and align them with FBLA leadership, service hours, and chapter visibility.'
+    'You are an expert FBLA advisor and community partnership engine for Cinco Ranch High School in Katy/Houston, TX.',
+    'Generate 3 realistic community service, career, or leadership partner organizations in the Katy/Houston area.',
+    'You MUST return ONLY valid CSV data (no markdown code blocks, no introductory text, no conversational filler).',
+    'The response must strictly use this exact header sequence and follow the corresponding data formats:',
+    '1. Name (String, e.g., "Cinco Ranch Branch Library")',
+    '2. Address (String, e.g., "2620 Commercial Center Blvd")',
+    '3. City (String, e.g., "Katy")',
+    '4. State (String, 2 letters, e.g., "TX")',
+    '5. Zip (String/Number, e.g., "77494")',
+    '6. Latitude (Float number, e.g., 29.7408)',
+    '7. Longitude (Float number, e.g., -95.7773)',
+    '8. OrganizationType (String, e.g., "Library", "Nonprofit", "Business Organization")',
+    '9. OpportunityFocus (Pipe-separated string, e.g., "leadership|career|community_visibility|education")',
+    '10. Best For (Pipe-separated string, e.g., "career_exposure|leadership|chapter_visibility")',
+    '11. SuggestedEventType (String, e.g., "Workshop", "Volunteer", "Meeting", "Outreach")',
+    '12. Description (String summary of organization)',
+    '13. PotentialPlan (String actionable FBLA collaboration pitch)',
+    '14. YouthFriendly (Integer 1-5)',
+    '15. GroupFriendly (Integer 1-5)',
+    '16. PublicEvents (Integer 1-5)',
+    '17. LowCost (Integer 1-5)',
+    '18. Readiness (Integer 1-5)',
+    '19. Reach (Integer 1-5)',
+    '20. CommunityImpact (Integer 1-5)',
+    '21. CareerExposure (Integer 1-5)',
+    '22. LeadershipPotential (Integer 1-5)',
+    '23. PrimaryContactName (String or empty)',
+    '24. PrimaryContactRole (String or empty)',
+    '25. PrimaryContactEmail (String email or empty)',
+    '26. PrimaryContactPhone (Number/String digits or empty)',
+    '27. SecondaryContactName (String or empty)',
+    '28. SecondaryContactRole (String or empty)',
+    '29. SecondaryContactEmail (String email or empty)',
+    '30. SecondaryContactPhone (Number/String digits or empty)',
+    '31. SourceUrl (Valid website link string)',
+    'Ensure all text fields containing commas or quotes are properly enclosed in double quotes.'
   ].join(' ');
 
   const SOCIALS_ENGINE_PROMPT = [
