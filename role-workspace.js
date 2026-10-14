@@ -29,54 +29,30 @@
 
   const ADVISOR_APPROVAL_FORM_URL = '';
   const AI_DEFAULTS = {
-    endpoint: 'https://api.openai.com/v1/chat/completions',
-    model: 'gpt-4o-mini',
-    maxMonthlyRuns: 1
+    endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+    model: 'openai/gpt-oss-120b',
+    maxMonthlyRuns: 1,
+    maxCompletionTokens: 3000
   };
 
   const SERVICE_ENGINE_PROMPT = [
-    'You are an expert FBLA advisor and community partnership engine for Cinco Ranch High School in Katy/Houston, TX.',
-    'Generate 3 realistic community service, career, or leadership partner organizations in the Katy/Houston area.',
-    'You MUST return ONLY valid CSV data (no markdown code blocks, no introductory text, no conversational filler).',
-    'The response must strictly use this exact header sequence and follow the corresponding data formats:',
-    '1. Name (String, e.g., "Cinco Ranch Branch Library")',
-    '2. Address (String, e.g., "2620 Commercial Center Blvd")',
-    '3. City (String, e.g., "Katy")',
-    '4. State (String, 2 letters, e.g., "TX")',
-    '5. Zip (String/Number, e.g., "77494")',
-    '6. Latitude (Float number, e.g., 29.7408)',
-    '7. Longitude (Float number, e.g., -95.7773)',
-    '8. OrganizationType (String, e.g., "Library", "Nonprofit", "Business Organization")',
-    '9. OpportunityFocus (Pipe-separated string, e.g., "leadership|career|community_visibility|education")',
-    '10. Best For (Pipe-separated string, e.g., "career_exposure|leadership|chapter_visibility")',
-    '11. SuggestedEventType (String, e.g., "Workshop", "Volunteer", "Meeting", "Outreach")',
-    '12. Description (String summary of organization)',
-    '13. PotentialPlan (String actionable FBLA collaboration pitch)',
-    '14. YouthFriendly (Integer 1-5)',
-    '15. GroupFriendly (Integer 1-5)',
-    '16. PublicEvents (Integer 1-5)',
-    '17. LowCost (Integer 1-5)',
-    '18. Readiness (Integer 1-5)',
-    '19. Reach (Integer 1-5)',
-    '20. CommunityImpact (Integer 1-5)',
-    '21. CareerExposure (Integer 1-5)',
-    '22. LeadershipPotential (Integer 1-5)',
-    '23. PrimaryContactName (String or empty)',
-    '24. PrimaryContactRole (String or empty)',
-    '25. PrimaryContactEmail (String email or empty)',
-    '26. PrimaryContactPhone (Number/String digits or empty)',
-    '27. SecondaryContactName (String or empty)',
-    '28. SecondaryContactRole (String or empty)',
-    '29. SecondaryContactEmail (String email or empty)',
-    '30. SecondaryContactPhone (Number/String digits or empty)',
-    '31. SourceUrl (Valid website link string)',
-    'Ensure all text fields containing commas or quotes are properly enclosed in double quotes.'
+    'You are the monthly web research engine for the Cinco Ranch High School FBLA Community Service Officer in Katy/Houston, TX.',
+    'Use current public web research when browser search is available. Generate exactly 3 realistic community service, career, or leadership partner opportunities for the next month.',
+    'Return ONLY valid JSON. No markdown, no code fences, no commentary before or after the JSON.',
+    'The JSON must use this shape: {"title":"","month":"","summary":"","opportunities":[{"name":"","organizationType":"","address":"","city":"","state":"TX","suggestedEventType":"","description":"","potentialPlan":"","contactName":"","contactRole":"","contactPhone":"","contactEmail":"","sourceUrl":"","scores":{"youthFriendly":1,"groupFriendly":1,"lowCost":1,"readiness":1,"communityImpact":1,"careerExposure":1,"leadershipPotential":1},"nextSteps":["","",""],"contactCompleteness":""}],"officerMoves":["","",""],"researchNotes":""}.',
+    'For every opportunity, contactName and contactPhone are required. Use a named public contact when available. If only an organization/main office contact is public, put "Main Office" or the public department name in contactName and the public phone number in contactPhone.',
+    'Do not leave contactName or contactPhone empty unless it is absolutely unavailable after best effort. If unavailable, use "Not publicly listed" and explain that in contactCompleteness.',
+    'Use sourceUrl for the page that supports the organization/contact. Keep plans specific, school-appropriate, low-cost, and doable by high school officers.'
   ].join(' ');
 
   const SOCIALS_ENGINE_PROMPT = [
-    'You are helping a high school FBLA Socials Officer plan the next month.',
-    'Generate 3 social ideas with theme, venue style, supplies, budget guardrails, food plan, promotion plan, officer staffing, and cross-chapter collaboration angle.',
-    'Keep the ideas inclusive, low-friction, and realistic for a large chapter.'
+    'You are the monthly web research engine for the Cinco Ranch High School FBLA Socials Officer in Katy/Houston, TX.',
+    'Use current public web research when browser search is available. Generate exactly 3 social or cross-chapter collaboration opportunities for the next month.',
+    'Return ONLY valid JSON. No markdown, no code fences, no commentary before or after the JSON.',
+    'The JSON must use this shape: {"title":"","month":"","summary":"","opportunities":[{"name":"","organizationType":"","address":"","city":"","state":"TX","suggestedEventType":"","description":"","potentialPlan":"","contactName":"","contactRole":"","contactPhone":"","contactEmail":"","sourceUrl":"","scores":{"memberAppeal":1,"lowCost":1,"readiness":1,"collaborationPotential":1,"promotionValue":1},"nextSteps":["","",""],"contactCompleteness":""}],"officerMoves":["","",""],"researchNotes":""}.',
+    'For every opportunity, contactName and contactPhone are required. Use a named public contact when available. If only an organization/main office contact is public, put "Main Office" or the public department name in contactName and the public phone number in contactPhone.',
+    'Do not leave contactName or contactPhone empty unless it is absolutely unavailable after best effort. If unavailable, use "Not publicly listed" and explain that in contactCompleteness.',
+    'Prefer nearby schools, chapter collaboration leads, low-cost venues, libraries, civic groups, or community spaces. Keep every idea inclusive, realistic, and easy for officers to execute.'
   ].join(' ');
 
   const ROLE_CATALOG = typeof Auth.getRoleCatalog === 'function' ? Auth.getRoleCatalog() : [];
@@ -121,6 +97,196 @@
   function statusPill(status) {
     const normalized = String(status || 'Open').toLowerCase().replace(/\s+/g, '-');
     return `<span class="status-pill ${normalized}">${escapeHtml(status || 'Open')}</span>`;
+  }
+
+  function safeExternalUrl(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    try {
+      const url = new URL(raw);
+      return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function humanizeKey(key) {
+    return String(key || '')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\b\w/g, letter => letter.toUpperCase());
+  }
+
+  function asArray(value) {
+    if (Array.isArray(value)) return value.filter(Boolean);
+    if (!value) return [];
+    return String(value)
+      .split(/\n|\|/)
+      .map(item => item.trim())
+      .filter(Boolean);
+  }
+
+  function firstPresent(...values) {
+    const found = values.find(value => String(value || '').trim());
+    return String(found || '').trim();
+  }
+
+  function parseAiPayload(text) {
+    const raw = String(text || '').trim();
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch (error) {
+      const firstBrace = raw.indexOf('{');
+      const lastBrace = raw.lastIndexOf('}');
+      if (firstBrace === -1 || lastBrace <= firstBrace) return null;
+      try {
+        return JSON.parse(raw.slice(firstBrace, lastBrace + 1));
+      } catch (nestedError) {
+        return null;
+      }
+    }
+  }
+
+  function renderAiOutput(output) {
+    const payload = parseAiPayload(output.text);
+    if (!payload) {
+      return `
+        <div class="insight-card" style="margin-top: 1.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.75rem;">
+            <div>
+              <div class="section-label">${escapeHtml(output.createdAt)}</div>
+              <h3 style="margin: 0.25rem 0 0;">Monthly AI Output</h3>
+            </div>
+            ${statusPill('Saved Fallback')}
+          </div>
+          <p style="line-height: 1.6;">${escapeHtml(output.text).replace(/\n/g, '<br>')}</p>
+        </div>
+      `;
+    }
+
+    const opportunities = Array.isArray(payload.opportunities)
+      ? payload.opportunities
+      : Array.isArray(payload.ideas)
+        ? payload.ideas
+        : [];
+    const officerMoves = asArray(payload.officerMoves);
+    const summary = firstPresent(payload.summary, payload.researchNotes, 'Monthly research saved.');
+
+    return `
+      <div style="display: flex; flex-direction: column; gap: 1.5rem; margin-top: 1.5rem;">
+        
+        <!-- Brief Header Card -->
+        <div class="insight-card" style="border-left: 4px solid #2563eb;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+            <div>
+              <div class="section-label">${escapeHtml(output.createdAt)} ${payload.month ? `• ${escapeHtml(payload.month)}` : ''}</div>
+              <h3 style="margin: 0.25rem 0 0.5rem; font-size: 1.25rem;">${escapeHtml(firstPresent(payload.title, 'Monthly Research Brief'))}</h3>
+              <p style="margin: 0; opacity: 0.85; line-height: 1.5;">${escapeHtml(summary)}</p>
+            </div>
+            ${statusPill('Web Research')}
+          </div>
+
+          ${officerMoves.length ? `
+            <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid rgba(148, 163, 184, 0.25);">
+              <div class="section-label" style="margin-bottom: 0.75rem;">Immediate Officer Action Steps</div>
+              <div class="cards-grid">
+                ${officerMoves.slice(0, 4).map((move, i) => `
+                  <div class="goal-card" style="padding: 0.85rem 1rem;">
+                    <div class="section-label">Step ${i + 1}</div>
+                    <p style="margin: 0.35rem 0 0; font-weight: 500; line-height: 1.4;">${escapeHtml(move)}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- 3 Opportunity Cards Grid -->
+        <div class="cards-grid" style="align-items: stretch;">
+          ${opportunities.map((opportunity, index) => {
+            const sourceUrl = safeExternalUrl(firstPresent(opportunity.sourceUrl, opportunity.SourceUrl));
+            const contactName = firstPresent(opportunity.contactName, opportunity.primaryContactName, opportunity.PrimaryContactName, 'Not publicly listed');
+            const contactRole = firstPresent(opportunity.contactRole, opportunity.primaryContactRole, opportunity.PrimaryContactRole, 'Public contact');
+            const contactPhone = firstPresent(opportunity.contactPhone, opportunity.primaryContactPhone, opportunity.PrimaryContactPhone, 'Not publicly listed');
+            const contactEmail = firstPresent(opportunity.contactEmail, opportunity.primaryContactEmail, opportunity.PrimaryContactEmail, 'Not publicly listed');
+            const scores = opportunity.scores && typeof opportunity.scores === 'object' ? Object.entries(opportunity.scores) : [];
+            const nextSteps = asArray(opportunity.nextSteps);
+            const locationLabel = firstPresent(opportunity.city, opportunity.address, 'Katy/Houston');
+
+            return `
+              <div class="goal-card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 1rem;">
+                <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                  
+                  <!-- Top Kicker & Badge -->
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <span class="section-label">Option ${index + 1} •${escapeHtml(locationLabel)}</span>
+                    <span class="badge">${escapeHtml(firstPresent(opportunity.suggestedEventType, opportunity.eventType, 'Planning Lead'))}</span>
+                  </div>
+
+                  <!-- Title & Description -->
+                  <div>
+                    <h3 style="margin: 0 0 0.4rem; font-size: 1.1rem;">${escapeHtml(firstPresent(opportunity.name, opportunity.title, 'Untitled Opportunity'))}</h3>
+                    <p style="margin: 0; line-height: 1.5; opacity: 0.9;">${escapeHtml(firstPresent(opportunity.description, opportunity.summary, 'No description provided.'))}</p>
+                  </div>
+
+                  <!-- Contact Box -->
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; padding: 0.85rem; border-radius: 10px; background: rgba(148, 163, 184, 0.1); border: 1px solid rgba(148, 163, 184, 0.2);">
+                    <div>
+                      <div class="section-label" style="font-size: 0.7rem;">Contact</div>
+                      <div style="font-weight: 600; margin-top: 0.15rem;">${escapeHtml(contactName)}</div>
+                      <div class="small-note">${escapeHtml(contactRole)}</div>
+                    </div>
+                    <div>
+                      <div class="section-label" style="font-size: 0.7rem;">Direct Info</div>
+                      <div style="font-weight: 600; margin-top: 0.15rem;">${escapeHtml(contactPhone)}</div>
+                      <div class="small-note" style="word-break: break-all;">${escapeHtml(contactEmail)}</div>
+                    </div>
+                  </div>
+
+                  <!-- Execution Plan Box -->
+                  <div style="padding: 0.85rem; border-radius: 10px; background: rgba(37, 99, 235, 0.06); border: 1px solid rgba(37, 99, 235, 0.18);">
+                    <div class="section-label" style="color: #2563eb;">Execution Plan</div>
+                    <p style="margin: 0.35rem 0 0; line-height: 1.45;">${escapeHtml(firstPresent(opportunity.potentialPlan, opportunity.plan, 'Add a manual plan before outreach.'))}</p>
+                  </div>
+
+                  <!-- Score Pills -->
+                  ${scores.length ? `
+                    <div>
+                      <div class="section-label" style="margin-bottom: 0.45rem;">Opportunity Scores</div>
+                      <div style="display: flex; flex-wrap: wrap; gap: 0.4rem;">
+                        ${scores.slice(0, 7).map(([key, value]) => `
+                          <span class="status-pill" style="font-size: 0.75rem;">
+                            ${escapeHtml(humanizeKey(key))}: <strong>${escapeHtml(value)}/5</strong>
+                          </span>
+                        `).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  <!-- Next Steps -->
+                  ${nextSteps.length ? `
+                    <div>
+                      <div class="section-label" style="margin-bottom: 0.4rem;">Next Steps</div>
+                      <ol style="margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.35rem; line-height: 1.4;">
+                        ${nextSteps.slice(0, 4).map(step => `<li>${escapeHtml(step)}</li>`).join('')}
+                      </ol>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <!-- Card Footer -->
+                <div style="padding-top: 0.85rem; border-top: 1px solid rgba(148, 163, 184, 0.2); display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                  <span class="small-note">${escapeHtml(opportunity.contactCompleteness || 'Verified public listing')}</span>
+                  ${sourceUrl ? `<a class="officer-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener" style="padding: 0.4rem 0.85rem; font-size: 0.85rem;">View Source ↗</a>` : `<span class="small-note">No source link</span>`}
+                </div>
+              </div>
+            `;
+          }).join('') || '<div class="insight-card"><p>No structured opportunities were returned.</p></div>'}
+        </div>
+
+      </div>
+    `;
   }
 
   function sortByDate(records, field = 'date') {
@@ -271,7 +437,12 @@
     
     const financeRows = await getAllFinanceRows();
     if (statusEl) statusEl.textContent = `${state.data.events.length} events, ${financeRows.length} finance rows, and remote Firestore ready.`;
-    if (userBoxEl) userBoxEl.textContent = `${state.user.email} | ${userRole}`;
+    if (userBoxEl) {
+      userBoxEl.innerHTML = `
+        <div style="font-weight: 600;">${escapeHtml(state.user.email)}</div>
+        <div class="small-note" style="margin-top: 0.2rem;">${escapeHtml(userRole)}</div>
+      `;
+    }
 
     renderViewSwitcher();
     await renderNotices();
@@ -661,8 +832,10 @@
               <h3>${escapeHtml(task.title)}</h3>
               <p>${statusPill(task.status)} <span class="small-note">Updated ${escapeHtml(task.updatedAt)}</span></p>
               <div class="officer-link-row">
+                <button class="theme-toggle" type="button" data-action="task-edit" data-id="${task.id}">Edit</button>
                 <button class="theme-toggle" type="button" data-action="task-status" data-id="${task.id}" data-status="In Progress">In Progress</button>
                 <button class="action" type="button" data-action="task-status" data-id="${task.id}" data-status="Complete">Complete</button>
+                <button class="remove-line-btn" type="button" data-action="task-delete" data-id="${task.id}">Delete Task</button>
               </div>
             </div>
           `).join('') || '<div class="insight-card"><div class="section-label">No tasks</div><p>Add the first task for this role.</p></div>'}
@@ -827,7 +1000,7 @@
 
   async function renderMonthlyAiEngine(kind) {
     const runs = await readStore(STORAGE.aiRuns, {});
-    const key = monthKey();
+    const key = `${kind}-${monthKey()}`;
     const entry = runs[key] || { count: 0, outputs: [] };
     const prompt = kind === 'service' ? SERVICE_ENGINE_PROMPT : SOCIALS_ENGINE_PROMPT;
     const title = kind === 'service' ? 'Community Service Engine' : 'Social Planning Suggestions';
@@ -855,8 +1028,8 @@
           <div class="filter-group"><label>Prompt Sent to AI</label><textarea name="prompt" rows="5">${escapeHtml(prompt)}</textarea></div>
           <button class="action" type="submit">Generate Monthly Suggestions</button>
         </form>
-        <div class="cards-grid">
-          ${entry.outputs.slice().reverse().map(output => `<div class="insight-card"><div class="section-label">${escapeHtml(output.createdAt)}</div><p><strong>Response:</strong><br>${escapeHtml(output.text).replace(/\n/g, '<br>')}</p></div>`).join('') || '<div class="insight-card"><p>No AI suggestions generated this month.</p></div>'}
+        <div>
+          ${entry.outputs.slice().reverse().map(output => renderAiOutput(output)).join('') || '<div class="insight-card"><p>No AI suggestions generated this month.</p></div>'}
         </div>
       </div>
     `;
@@ -1224,39 +1397,71 @@
     const endpoint = String(data.get('endpoint') || AI_DEFAULTS.endpoint).trim();
     const model = String(data.get('model') || AI_DEFAULTS.model).trim();
     const cap = Math.max(1, Math.min(3, Number(data.get('cap')) || AI_DEFAULTS.maxMonthlyRuns));
-    
     const runs = await readStore(STORAGE.aiRuns, {});
-    const key = monthKey();
+    const key = `${kind}-${monthKey()}`;
     const entry = runs[key] || { count: 0, outputs: [] };
-    
+
     if (entry.count >= cap) {
       alert(`Monthly limit of ${cap} runs reached for ${key}.`);
       return;
     }
-    
+
     let text = '';
+    let countedRun = false;
+
     if (apiKey) {
       try {
+        const isGptOss = model.includes('gpt-oss');
+        const isCompound = model.includes('compound');
+
+        const requestBody = {
+          model,
+          messages: [
+            {
+              role: 'system',
+              content: 'You are a practical FBLA officer planning assistant. Limit web browsing to at most 1-2 quick searches to conserve tokens. Return ONLY valid JSON.'
+            },
+            { role: 'user', content: prompt }
+          ],
+          temperature: 0.45,
+          max_completion_tokens: isCompound ? 2500 : Math.max(AI_DEFAULTS.maxCompletionTokens || 3000, 4096),
+          ...(isGptOss ? {
+            reasoning_effort: 'low',
+            tools: [{ type: 'browser_search' }]
+          } : {})
+        };
+
         const response = await fetch(endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-          body: JSON.stringify({
-            model,
-            messages: [{ role: 'system', content: 'You are a practical FBLA officer planning assistant.' }, { role: 'user', content: prompt }],
-            temperature: 0.45
-          })
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`
+          },
+          body: JSON.stringify(requestBody)
         });
+
         if (!response.ok) throw new Error(`AI request failed with ${response.status}`);
         const payload = await response.json();
-        text = payload.choices?.[0]?.message?.content || 'The AI returned an empty response.';
+        const content = payload.choices?.[0]?.message?.content?.trim();
+
+        if (!content) {
+          throw new Error(`Empty content returned (finish_reason: ${payload.choices?.[0]?.finish_reason || 'unknown'})`);
+        }
+
+        text = content;
+        countedRun = true;
       } catch (error) {
+        console.error('AI Request Error:', error);
         text = `AI request failed, so the local fallback was saved instead. Fallback: ${localAiFallback(kind)}`;
       }
     } else {
       text = localAiFallback(kind);
+      countedRun = true;
     }
-    
-    entry.count += 1;
+
+    if (countedRun) {
+      entry.count += 1;
+    }
     entry.outputs.push({ createdAt: new Date().toLocaleString(), prompt, text });
     runs[key] = entry;
     await writeStore(STORAGE.aiRuns, runs);
@@ -1446,11 +1651,37 @@
       }
       if (action === 'task-status') {
         const rows = await readStore(STORAGE.tasks, []);
-        const item = rows.find(row => row.id === target.dataset.id);
+        const item = rows.find(row => row.id === target.dataset.id && row.role === state.activeView);
         if (item) {
           item.status = target.dataset.status;
           item.updatedAt = todayIso();
           await writeStore(STORAGE.tasks, rows);
+        }
+        await renderActiveTab();
+      }
+      if (action === 'task-edit') {
+        const rows = await readStore(STORAGE.tasks, []);
+        const item = rows.find(row => row.id === target.dataset.id && row.role === state.activeView);
+        if (item) {
+          const title = window.prompt('Edit task title:', item.title || '');
+          if (title === null) return;
+          const goal = window.prompt('Edit goal area:', item.goal || '');
+          if (goal === null) return;
+          const status = window.prompt('Edit status (Open, In Progress, Complete):', item.status || 'Open');
+          if (status === null) return;
+          item.title = title.trim() || item.title;
+          item.goal = goal.trim();
+          item.status = ['Open', 'In Progress', 'Complete'].includes(status.trim()) ? status.trim() : item.status;
+          item.updatedAt = todayIso();
+          await writeStore(STORAGE.tasks, rows);
+        }
+        await renderActiveTab();
+      }
+      if (action === 'task-delete') {
+        const rows = await readStore(STORAGE.tasks, []);
+        const item = rows.find(row => row.id === target.dataset.id && row.role === state.activeView);
+        if (item && window.confirm(`Delete task "${item.title}"?`)) {
+          await writeStore(STORAGE.tasks, rows.filter(row => row.id !== target.dataset.id));
         }
         await renderActiveTab();
       }

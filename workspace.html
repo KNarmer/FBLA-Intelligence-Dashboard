@@ -41,16 +41,16 @@
         <p>Testing access is controlled by the signed-in user in auth.js.</p>
       </div>
       <div class="feature-grid">
-        <div class="filter-group" id="viewSwitcherGroup">
+        <div class="filter-group" id="viewSwitcherGroup" style="grid-column: 1 / -1; width: 100%;">
           <label for="viewSwitcher">Testing View</label>
-          <select id="viewSwitcher"></select>
+          <select id="viewSwitcher" style="width: 100%;"></select>
         </div>
-        <div class="filter-group">
+        <div class="filter-group" style="grid-column: 1 / -1; width: 100%;">
           <label>Current User</label>
-          <div class="readonly-box" id="currentUserBox">Loading...</div>
+          <div class="readonly-box" id="currentUserBox" style="width: 100%; box-sizing: border-box; line-height: 1.5; overflow-wrap: anywhere;">Loading...</div>
         </div>
       </div>
-      <div class="notice-grid" id="workspaceNotices"></div>
+      <div class="notice-grid" id="workspaceNotices" style="width: 100%;"></div>
     </div>
   </section>
 

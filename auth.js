@@ -47,6 +47,12 @@
       role: 'advisor',
       active: true,
       canSwitchViews: true
+    },
+    'airesearchclub26@gmail.com': {
+      name: 'RANDOM',
+      role: 'community_service',
+      active: true,
+      canSwitchViews: false
     }
   };
 
@@ -227,7 +233,8 @@
   function setupLoginPage() {
     const form = document.getElementById('loginForm');
     const googleBtn = document.getElementById('googleSignInButton');
-    
+    const continueBtn = document.getElementById('continueButton');
+
     if (form) {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -237,6 +244,24 @@
 
     if (googleBtn) {
       googleBtn.onclick = loginWithGoogle;
+    }
+
+    if (continueBtn) {
+      continueBtn.onclick = async () => {
+        const firebaseUser = auth.currentUser;
+        if (!firebaseUser) {
+          setLoginStatus('No active session found. Sign in with Google to continue.', 'error');
+          return;
+        }
+        setLoginStatus('Checking member permissions...', '');
+        const profile = await getUserProfileAsync(firebaseUser);
+        if (!profile) {
+          setLoginStatus('Access denied. Your email is not registered as an officer.', 'error');
+          return;
+        }
+        setLoginStatus(`Signed in as ${profile.name}. Routing to dashboard...`, 'success');
+        window.location.href = routeForRole(profile.role);
+      };
     }
 
     auth.onAuthStateChanged(async (user) => {
@@ -265,6 +290,12 @@
       if (!profile) {
         auth.signOut();
         window.location.replace('login.html');
+        return;
+      }
+
+      const requested = requestedViewFromUrl();
+      if (requested && !profile.canSwitchViews && requested !== profile.role && window.location.pathname.endsWith('workspace.html')) {
+        window.location.replace(routeForRole(profile.role));
         return;
       }
 
@@ -307,6 +338,12 @@
       if (!userProfile) {
         auth.signOut();
         window.location.replace('login.html');
+        return;
+      }
+
+      const requested = requestedViewFromUrl();
+      if (requested && !userProfile.canSwitchViews && requested !== userProfile.role && window.location.pathname.endsWith('workspace.html')) {
+        window.location.replace(routeForRole(userProfile.role));
         return;
       }
 
