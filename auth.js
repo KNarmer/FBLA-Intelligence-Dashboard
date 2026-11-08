@@ -48,9 +48,9 @@
       active: true,
       canSwitchViews: true
     },
-    'airesearchclub26@gmail.com': {
-      name: 'RANDOM',
-      role: 'community_service',
+    'naitik.s.patel10@gmail.com': {
+      name: 'Naitik Patel',
+      role: 'public_relations',
       active: true,
       canSwitchViews: false
     }
