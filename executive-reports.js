@@ -139,6 +139,11 @@ function currentMonthRange(referenceDate) {
   };
 }
 
+function parseLocalDateInput(value) {
+  const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : new Date(value);
+}
+
 function customRange() {
   const startInput = document.getElementById('customStartDate').value;
   const endInput = document.getElementById('customEndDate').value;
@@ -146,8 +151,10 @@ function customRange() {
     throw new Error('Select both custom dates before generating a custom report.');
   }
 
-  const start = startOfDay(new Date(startInput));
-  const end = endOfDay(new Date(endInput));
+  // Date inputs give "YYYY-MM-DD". new Date() reads that as UTC midnight, which is the previous
+  // evening in Texas, so the report window started and ended one day early. Read it as a local date.
+  const start = startOfDay(parseLocalDateInput(startInput));
+  const end = endOfDay(parseLocalDateInput(endInput));
   if (start > end) {
     throw new Error('The custom start date must be on or before the end date.');
   }
@@ -826,6 +833,23 @@ function generateReport() {
   }
 }
 
+async function loadSharedFinanceRows() {
+  const auth = window.FBLAAuth;
+  if (!auth?.store || !auth.ready) return [];
+  try {
+    await auth.ready();
+    const rows = await auth.store.read('fbla-finance-manual-rows-v1', []);
+    return (Array.isArray(rows) ? rows : []).map(row => {
+      const date = FBLA_REPORTS.parseRecordDate ? FBLA_REPORTS.parseRecordDate(row.Date, row._sourceYearKey) : null;
+      const validDate = date && !Number.isNaN(date.getTime()) ? date : null;
+      return { ...row, _date: validDate, _sortDate: validDate ? validDate.getTime() : Number.MAX_SAFE_INTEGER };
+    });
+  } catch (error) {
+    console.error('Shared finance rows could not be loaded for the report:', error);
+    return [];
+  }
+}
+
 async function initializeExecutiveReports() {
   try {
     renderLoading('Loading chapter data...');
@@ -833,6 +857,8 @@ async function initializeExecutiveReports() {
 
     const data = await FBLA_REPORTS.loadAllData();
     reportState.data = data;
+    // Include the Treasurer's shared manual line items (Finance Tracker) alongside CSV finance rows.
+    reportState.data.finance = [...(data.finance || []), ...(await loadSharedFinanceRows())];
 
     const schoolYear = schoolYearRange(new Date());
     document.getElementById('customStartDate').value = dateInputValue(schoolYear.start);

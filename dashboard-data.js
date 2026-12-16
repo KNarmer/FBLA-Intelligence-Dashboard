@@ -116,7 +116,14 @@
   async function fetchText(path) {
     const response = await fetch(path, { cache: 'no-store' });
     if (!response.ok) throw new Error(`Failed to load ${path}: ${response.status}`);
-    return response.text();
+    const text = await response.text();
+    // Some hosts answer a missing file with their HTML page and a 200 status. Treat that as missing
+    // instead of parsing the page as CSV rows.
+    const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+    if (contentType.includes('text/html') || /^\s*<(!doctype|html)/i.test(text)) {
+      throw new Error(`Expected CSV at ${path} but received an HTML page`);
+    }
+    return text;
   }
 
   async function fetchJsonIfPresent(path) {
@@ -330,8 +337,8 @@
 
       return {
         ...row,
-        LinkedEventType: matchedEvent?.['Event Type'] || row['Event Type'] || 'Unassigned',
-        LinkedAttendance: matchedEvent?.Attendance || 0,
+        LinkedEventType: matchedEvent?.['Event Type'] || row['Event Type'] || row.LinkedEventType || 'Unassigned',
+        LinkedAttendance: matchedEvent?.Attendance || row.LinkedAttendance || 0,
         EffectiveMemberCount: effectiveMembers,
         CostPerMember: effectiveMembers ? row.NetCost / effectiveMembers : 0,
         GrossCostPerMember: effectiveMembers ? row.TotalCost / effectiveMembers : 0,
@@ -560,6 +567,22 @@
     });
   }
 
+  // Weighted average over the components that have data. With every component present this is
+  // exactly the original weighted sum (the weights add up to 1). Missing survey signals are left out
+  // instead of being counted as 0%, which used to drag every event without survey responses to the
+  // bottom of the rankings.
+  function weightedScore(components) {
+    const usable = components.filter(component => component.available);
+    const totalWeight = usable.reduce((sum, component) => sum + component.weight, 0);
+    if (!totalWeight) return 0;
+    return usable.reduce((sum, component) => sum + (component.value * component.weight), 0) / totalWeight;
+  }
+
+  // Averages for survey-based metrics use only the events that have survey data for that metric.
+  function feedbackAverage(events, picker, hasData = eventRecord => eventRecord.HasFeedback) {
+    return average(events.filter(hasData).map(picker));
+  }
+
   function computeMetrics(events, engagementRows) {
     const maxAttendance = Math.max(...events.map(eventRecord => eventRecord.Attendance), 1);
     const responseMap = buildResponseMap(events, engagementRows);
@@ -584,6 +607,9 @@
       const firstTimerShare = firstTimers.length / Math.max(responses.length, 1);
       const attendanceScore = eventRecord.Attendance / maxAttendance;
       const ratingScore = avgRating / 5;
+      const hasFeedback = responses.length > 0;
+      const hasRatings = ratings.length > 0;
+      const hasFirstTimers = firstTimers.length > 0;
 
       eventRecord.ResponseCount = responses.length;
       eventRecord.AvgRating = avgRating;
@@ -593,9 +619,29 @@
       eventRecord.FirstTimerShare = responses.length ? firstTimerShare : 0;
       eventRecord.FirstTimeConversion = firstTimers.length ? firstTimeConversion : 0;
       eventRecord.RecentParticipationRate = responses.length ? recentParticipationRate : 0;
-      eventRecord.EngagementIndex = (attendanceScore * 0.32 + ratingScore * 0.28 + returnIntent * 0.2 + firstTimeConversion * 0.1 + recentParticipationRate * 0.1) * 100;
-      eventRecord.RetentionScore = (returnIntent * 0.42 + returningRate * 0.23 + firstTimeConversion * 0.2 + recentParticipationRate * 0.15) * 100;
-      eventRecord.QualityScore = (attendanceScore * 0.22 + ratingScore * 0.24 + (eventRecord.EngagementIndex / 100) * 0.22 + (eventRecord.RetentionScore / 100) * 0.18 + firstTimeConversion * 0.14) * 100;
+      eventRecord.HasFeedback = hasFeedback;
+      eventRecord.HasRatings = hasRatings;
+      eventRecord.HasFirstTimers = hasFirstTimers;
+      eventRecord.EngagementIndex = weightedScore([
+        { value: attendanceScore, weight: 0.32, available: true },
+        { value: ratingScore, weight: 0.28, available: hasRatings },
+        { value: returnIntent, weight: 0.2, available: hasFeedback },
+        { value: firstTimeConversion, weight: 0.1, available: hasFirstTimers },
+        { value: recentParticipationRate, weight: 0.1, available: hasFeedback }
+      ]) * 100;
+      eventRecord.RetentionScore = weightedScore([
+        { value: returnIntent, weight: 0.42, available: hasFeedback },
+        { value: returningRate, weight: 0.23, available: hasFeedback },
+        { value: firstTimeConversion, weight: 0.2, available: hasFirstTimers },
+        { value: recentParticipationRate, weight: 0.15, available: hasFeedback }
+      ]) * 100;
+      eventRecord.QualityScore = weightedScore([
+        { value: attendanceScore, weight: 0.22, available: true },
+        { value: ratingScore, weight: 0.24, available: hasRatings },
+        { value: eventRecord.EngagementIndex / 100, weight: 0.22, available: true },
+        { value: eventRecord.RetentionScore / 100, weight: 0.18, available: hasFeedback },
+        { value: firstTimeConversion, weight: 0.14, available: hasFirstTimers }
+      ]) * 100;
       const themeCounts = {};
       responses.forEach(responseRecord => {
         classifyCommentThemes(responseRecord.Comment).forEach(theme => {
@@ -691,23 +737,26 @@
       avgPredictedAttendance: 0
     });
 
-    const first = events[0];
-    const last = events[events.length - 1];
+    // Order by date so "growth" compares the earliest and latest events in the selection.
+    const chronological = [...events].sort((a, b) => a._sortDate - b._sortDate);
+    const first = chronological[0];
+    const last = chronological[chronological.length - 1];
     const consistency = 100 - clamp((standardDeviation(attendances) / Math.max(average(attendances), 1)) * 100, 0, 100);
 
     return {
       totalEvents: events.length,
       totalResponses: totals.totalResponses,
+      eventsWithFeedback: events.filter(eventRecord => eventRecord.HasFeedback).length,
       avgAttendance: totals.avgAttendance / events.length,
-      avgRating: totals.avgRating / events.length,
+      avgRating: feedbackAverage(events, eventRecord => eventRecord.AvgRating, eventRecord => eventRecord.HasRatings),
       avgEngagement: totals.avgEngagement / events.length,
-      avgRetentionScore: totals.avgRetentionScore / events.length,
+      avgRetentionScore: feedbackAverage(events, eventRecord => eventRecord.RetentionScore),
       avgQualityScore: totals.avgQualityScore / events.length,
-      avgReturnIntent: totals.avgReturnIntent / events.length,
-      avgReturningRate: totals.avgReturningRate / events.length,
-      avgFirstTimeConversion: totals.avgFirstTimeConversion / events.length,
-      avgFirstTimerShare: totals.avgFirstTimerShare / events.length,
-      avgRecentParticipation: totals.avgRecentParticipation / events.length,
+      avgReturnIntent: feedbackAverage(events, eventRecord => eventRecord.WouldAttendPercent),
+      avgReturningRate: feedbackAverage(events, eventRecord => eventRecord.ReturningRate),
+      avgFirstTimeConversion: feedbackAverage(events, eventRecord => eventRecord.FirstTimeConversion, eventRecord => eventRecord.HasFirstTimers),
+      avgFirstTimerShare: feedbackAverage(events, eventRecord => eventRecord.FirstTimerShare),
+      avgRecentParticipation: feedbackAverage(events, eventRecord => eventRecord.RecentParticipationRate),
       avgPredictedAttendance: totals.avgPredictedAttendance / events.length,
       growthRate: first && last ? growthRate(last.Attendance, first.Attendance) : 0,
       attendanceConsistency: consistency,
@@ -728,7 +777,7 @@
           return monthEvents.length ? average(monthEvents.map(eventRecord => eventRecord.QualityScore)) : null;
         }),
         retention: FBLA_MONTH_ORDER.map(monthName => {
-          const monthEvents = yearEvents.filter(eventRecord => eventRecord['Month Name'] === monthName);
+          const monthEvents = yearEvents.filter(eventRecord => eventRecord['Month Name'] === monthName && eventRecord.HasFeedback);
           return monthEvents.length ? average(monthEvents.map(eventRecord => eventRecord.RetentionScore)) : null;
         })
       };
@@ -745,9 +794,9 @@
         count: typeEvents.length,
         avgAttendance: average(attendanceValues),
         avgQualityScore: average(typeEvents.map(eventRecord => eventRecord.QualityScore)),
-        avgRetentionScore: average(typeEvents.map(eventRecord => eventRecord.RetentionScore)),
-        avgReturnIntent: average(typeEvents.map(eventRecord => eventRecord.WouldAttendPercent)),
-        avgFirstTimeConversion: average(typeEvents.map(eventRecord => eventRecord.FirstTimeConversion)),
+        avgRetentionScore: feedbackAverage(typeEvents, eventRecord => eventRecord.RetentionScore),
+        avgReturnIntent: feedbackAverage(typeEvents, eventRecord => eventRecord.WouldAttendPercent),
+        avgFirstTimeConversion: feedbackAverage(typeEvents, eventRecord => eventRecord.FirstTimeConversion, eventRecord => eventRecord.HasFirstTimers),
         consistency: 100 - clamp((standardDeviation(attendanceValues) / Math.max(average(attendanceValues), 1)) * 100, 0, 100)
       };
     }).sort((a, b) => b.avgQualityScore - a.avgQualityScore);
@@ -761,7 +810,7 @@
         count: seasonEvents.length,
         avgAttendance: average(seasonEvents.map(eventRecord => eventRecord.Attendance)),
         avgQualityScore: average(seasonEvents.map(eventRecord => eventRecord.QualityScore)),
-        avgRetentionScore: average(seasonEvents.map(eventRecord => eventRecord.RetentionScore))
+        avgRetentionScore: feedbackAverage(seasonEvents, eventRecord => eventRecord.RetentionScore)
       };
     }).filter(entry => entry.count > 0);
   }
@@ -774,7 +823,7 @@
         count: monthEvents.length,
         avgAttendance: average(monthEvents.map(eventRecord => eventRecord.Attendance)),
         avgQualityScore: average(monthEvents.map(eventRecord => eventRecord.QualityScore)),
-        avgRetentionScore: average(monthEvents.map(eventRecord => eventRecord.RetentionScore))
+        avgRetentionScore: feedbackAverage(monthEvents, eventRecord => eventRecord.RetentionScore)
       };
     });
   }
@@ -836,13 +885,17 @@
       const trend = growthRate(average(recentEvents.slice(-2).map(eventRecord => eventRecord.Attendance)), average(recentEvents.slice(0, 2).map(eventRecord => eventRecord.Attendance)));
       if (trend < -0.12) alerts.push({ level: 'high', title: 'Attendance trend is slipping', detail: `Recent events are down ${(Math.abs(trend) * 100).toFixed(0)}% versus the earlier recent baseline.` });
     }
-    const lowIntentEvents = events.filter(eventRecord => eventRecord.WouldAttendPercent < 0.55);
+    const lowIntentEvents = events.filter(eventRecord => eventRecord.HasFeedback && eventRecord.WouldAttendPercent < 0.55);
     if (lowIntentEvents.length) alerts.push({ level: 'medium', title: 'Return intent risk detected', detail: `${lowIntentEvents.length} event${lowIntentEvents.length === 1 ? '' : 's'} are under 55% return intent and should be reviewed for format or messaging changes.` });
     const predictionMisses = events.filter(eventRecord => eventRecord.PredictionConfidence > 0.5 && eventRecord.Attendance < eventRecord.PredictionLow);
-    if (predictionMisses.length) alerts.push({ level: 'medium', title: 'Forecast misses suggest execution issues', detail: `${predictionMisses.length} recent event${predictionMisses.length === 1 ? '' : 's'} underperformed even against the lower confidence bound.` });
+    if (predictionMisses.length) alerts.push({ level: 'medium', title: 'Forecast misses suggest execution issues', detail: `${predictionMisses.length} event${predictionMisses.length === 1 ? '' : 's'} underperformed even against the lower confidence bound.` });
     const weakConversion = events.filter(eventRecord => eventRecord.FirstTimeConversion > 0 && eventRecord.FirstTimeConversion < 0.5);
     if (weakConversion.length) alerts.push({ level: 'low', title: 'First-time conversion can improve', detail: `${weakConversion.length} event${weakConversion.length === 1 ? '' : 's'} are bringing in first-timers but not converting them strongly into likely returners.` });
     return alerts.slice(0, 4);
+  }
+
+  function returnIntentText(eventRecord) {
+    return eventRecord.HasFeedback ? `${(eventRecord.WouldAttendPercent * 100).toFixed(0)}% return intent` : 'no survey responses yet';
   }
 
   function buildRecommendations(events) {
@@ -855,7 +908,7 @@
     if (typePerformance[0]) recommendations.push({ title: `Scale ${typePerformance[0].type} events`, detail: `${typePerformance[0].type} leads the portfolio with ${typePerformance[0].avgQualityScore.toFixed(1)} quality and ${typePerformance[0].avgRetentionScore.toFixed(1)} retention.` });
     if (monthPerformance[0]) recommendations.push({ title: `Lean into ${monthPerformance[0].month}`, detail: `${monthPerformance[0].month} is the strongest month signal so far with ${monthPerformance[0].avgQualityScore.toFixed(1)} average quality.` });
     if (timing.bestWeekday) recommendations.push({ title: `Optimize toward ${timing.bestWeekday.label}`, detail: `${timing.bestWeekday.label} events are currently producing the best timing results.` });
-    if (bestEvent) recommendations.push({ title: `Reuse the pattern from ${bestEvent['Event Name']}`, detail: `${bestEvent['Event Name']} is your best-performing event at ${bestEvent.QualityScore.toFixed(1)} quality with ${(bestEvent.WouldAttendPercent * 100).toFixed(0)}% return intent.` });
+    if (bestEvent) recommendations.push({ title: `Reuse the pattern from ${bestEvent['Event Name']}`, detail: `${bestEvent['Event Name']} is your best-performing event at ${bestEvent.QualityScore.toFixed(1)} quality with ${returnIntentText(bestEvent)}.` });
     if (worstEvent) recommendations.push({ title: `Rebuild the ${worstEvent['Event Name']} playbook`, detail: `Its quality score is only ${worstEvent.QualityScore.toFixed(1)}. Focus on timing, promotion, and a clearer value proposition.` });
     return recommendations.slice(0, 5);
   }
@@ -867,7 +920,7 @@
     return {
       best,
       worst,
-      bestInsight: best ? `${best['Event Name']} is leading with ${best.QualityScore.toFixed(1)} quality, ${(best.WouldAttendPercent * 100).toFixed(0)}% return intent, and ${best.Attendance} attendance.` : 'No best-event insight available yet.',
+      bestInsight: best ? `${best['Event Name']} is leading with ${best.QualityScore.toFixed(1)} quality, ${returnIntentText(best)}, and ${best.Attendance} attendance.` : 'No best-event insight available yet.',
       worstInsight: worst ? `${worst['Event Name']} is trailing at ${worst.QualityScore.toFixed(1)} quality. Improve promotion, event structure, or timing before repeating the format unchanged.` : 'No worst-event insight available yet.'
     };
   }
@@ -899,7 +952,7 @@
       bullets: recentEvents.length ? [
         `Average attendance is ${summary.avgAttendance.toFixed(0)} with a ${(summary.growthRate * 100).toFixed(0)}% trend across the latest window.`,
         bestEvent ? `${bestEvent['Event Name']} is the strongest recent model at ${bestEvent.QualityScore.toFixed(1)} quality.` : 'No strongest event identified yet.',
-        watchEvent ? `${watchEvent['Event Name']} needs attention with ${watchEvent.QualityScore.toFixed(1)} quality and ${(watchEvent.WouldAttendPercent * 100).toFixed(0)}% return intent.` : 'No watch-list event identified yet.',
+        watchEvent ? `${watchEvent['Event Name']} needs attention with ${watchEvent.QualityScore.toFixed(1)} quality and ${returnIntentText(watchEvent)}.` : 'No watch-list event identified yet.',
         themeSummary.length ? `Top comment themes this week: ${themeSummary.slice(0, 3).map(item => `${item.theme} (${item.count})`).join(', ')}.` : 'No comment themes available yet.'
       ] : ['Add more event history to generate the officer brief.']
     };
@@ -1017,12 +1070,12 @@
     const metricsA = {
       attendance: average(groupA.map(eventRecord => eventRecord.Attendance)),
       quality: average(groupA.map(eventRecord => eventRecord.QualityScore)),
-      retention: average(groupA.map(eventRecord => eventRecord.RetentionScore))
+      retention: feedbackAverage(groupA, eventRecord => eventRecord.RetentionScore)
     };
     const metricsB = {
       attendance: average(groupB.map(eventRecord => eventRecord.Attendance)),
       quality: average(groupB.map(eventRecord => eventRecord.QualityScore)),
-      retention: average(groupB.map(eventRecord => eventRecord.RetentionScore))
+      retention: feedbackAverage(groupB, eventRecord => eventRecord.RetentionScore)
     };
 
     const qualityDelta = metricsA.quality - metricsB.quality;
@@ -1117,8 +1170,20 @@
     };
   }
 
+  // Parse an event-style date ("9/3", "9/3/2026", "2026-09-03") for a given school year key.
+  // ISO dates are read as local calendar dates (not UTC midnight, which shows as the previous day).
+  function parseRecordDate(rawDate, yearKey) {
+    const raw = String(rawDate || '').trim();
+    if (!raw) return null;
+    const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoMatch) return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+    const schoolYearEnd = Number(yearKey) || null;
+    return parseEventDate({ Date: raw }, schoolYearEnd);
+  }
+
   return {
     FBLA_MONTH_ORDER,
+    parseRecordDate,
     WEEKDAY_NAMES,
     TIME_BUCKETS,
     DEFAULT_CONFIG,
