@@ -1,0 +1,54 @@
+rules_version = '2';
+
+// Recommended Firestore security rules for the CRHS FBLA Officer Portal.
+// These are NOT active until published: Firebase console > Firestore Database > Rules > paste > Publish.
+//
+// Who can use the portal's shared data:
+//   1. Anyone listed in OFFICER_EMAILS below (keep it in sync with EMAIL_ROLE_MAP in auth.js), or
+//   2. Anyone with an active record in the "users" collection whose document ID is their email
+//      address (fields: email, name, role, active). Adding officers this way needs no code change.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function email() {
+      return request.auth.token.email.lower();
+    }
+
+    function listedInCode() {
+      return email() in [
+        'deeptanavaroy@gmail.com',
+        'naitik.s.patel10@gmail.com'
+      ];
+    }
+
+    function listedInUsers() {
+      return exists(/databases/$(database)/documents/users/$(email()))
+        && get(/databases/$(database)/documents/users/$(email())).data.active != false;
+    }
+
+    function isOfficer() {
+      return signedIn() && (listedInCode() || listedInUsers());
+    }
+
+    // Officer records: each person can read only their own; edit them in the Firebase console.
+    match /users/{userId} {
+      allow get: if signedIn() && (userId == request.auth.uid || userId == email());
+      allow list: if signedIn() && resource.data.email == email();
+      allow write: if false;
+    }
+
+    // Shared workspace data (tasks, approvals, finance, minutes, goals, and so on).
+    match /workspace_stores/{key} {
+      allow read, write: if isOfficer();
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -294,12 +294,26 @@
   }
 
   // --- FIREBASE ASYNC STORES ---
+  // Shared helpers live in auth.js (FBLAAuth.store). The fallbacks below only run if auth.js
+  // failed to provide them, so the workspace still behaves as before in that case.
+  const SharedStore = Auth.store || null;
+  const SOCIAL_INDEX_KEY = 'fbla-social-current-chapter-index-v1';
+
+  function reportSaveFailure(key, error) {
+    console.error(`Firebase save error for ${key}:`, error);
+    const denied = error && (error.code === 'permission-denied' || /permission/i.test(String(error.message || '')));
+    window.alert(denied
+      ? 'This change was not saved: your account does not have permission to write shared workspace data. Ask the advisor to check the Firestore rules.'
+      : 'This change was not saved because the shared database could not be reached. Check your connection and try again.');
+  }
+
   async function readStore(key, fallback) {
+    if (SharedStore) return SharedStore.read(key, fallback);
     try {
-      const docRef = db.collection('workspace_stores').doc(key);
-      const docSnap = await docRef.get();
+      const docSnap = await db.collection('workspace_stores').doc(key).get();
       if (docSnap.exists) {
-        return docSnap.data().value;
+        const value = docSnap.data().value;
+        return value === undefined || value === null ? fallback : value;
       }
       return fallback;
     } catch (error) {
@@ -310,16 +324,51 @@
 
   async function writeStore(key, value) {
     try {
+      if (SharedStore) return await SharedStore.write(key, value);
       await db.collection('workspace_stores').doc(key).set({
         value: value,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
+      return value;
     } catch (error) {
-      console.error(`Firebase save error for ${key}:`, error);
+      reportSaveFailure(key, error);
+      return null;
     }
   }
 
+  // Read-modify-write in one transaction so simultaneous saves from different officers are all kept.
+  async function updateStore(key, fallback, mutator) {
+    try {
+      if (SharedStore) return await SharedStore.update(key, fallback, mutator);
+      const current = await readStore(key, fallback);
+      const returned = await mutator(current);
+      const next = returned === undefined ? current : returned;
+      await db.collection('workspace_stores').doc(key).set({ value: next, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      return next;
+    } catch (error) {
+      reportSaveFailure(key, error);
+      return null;
+    }
+  }
+
+  // Add new entries to a shared list without conflicts, even when officers save at the same moment.
+  async function appendStore(key, records) {
+    try {
+      if (SharedStore && typeof SharedStore.append === 'function') return await SharedStore.append(key, records);
+    } catch (error) {
+      reportSaveFailure(key, error);
+      return null;
+    }
+    const list = Array.isArray(records) ? records : [records];
+    return updateStore(key, [], rows => {
+      const items = Array.isArray(rows) ? rows : [];
+      items.push(...list);
+      return items;
+    });
+  }
+
   async function ensureStore(key, seed) {
+    if (SharedStore) return SharedStore.ensure(key, seed);
     const current = await readStore(key, null);
     if (current !== null) return current;
     await writeStore(key, seed);
@@ -358,31 +407,40 @@
   }
 
   async function ensureInitialStores() {
-    await ensureStore(STORAGE.tasks, seedTasks());
-    await ensureStore(STORAGE.approvals, []);
-    await ensureStore(STORAGE.advisorFinance, []);
-    await ensureStore(STORAGE.officerGoals, seedOfficerGoals());
-    await ensureStore(STORAGE.agendas, []);
-    await ensureStore(STORAGE.yearPlan, []);
-    await ensureStore(STORAGE.mentorship, []);
-    await ensureStore(STORAGE.awards, seedAwards());
-    await ensureStore(STORAGE.historianStats, { membersRecruited: 0, competitiveParticipants: 0, awardsWon: 0, manualServiceHours: 0, updatedAt: todayIso() });
-    await ensureStore(STORAGE.birthdays, []);
-    await ensureStore(STORAGE.prTasks, []);
-    await ensureStore(STORAGE.articles, []);
-    await ensureStore(STORAGE.minutes, []);
-    await ensureStore(STORAGE.socialChapters, seedSocialChapters());
-    await ensureStore(STORAGE.aiRuns, {});
-    await ensureStore(STORAGE.fundraising, []);
-    await ensureStore(STORAGE.historianRelay, { amount: 0, relayedAt: '', source: '' });
-    await ensureStore(STORAGE.beacons, []);
-    await ensureStore(STORAGE.availability, []);
-    await ensureStore(STORAGE.scans, []);
+    // Run in parallel: each one is independent, and doing them one after another made every
+    // workspace load wait for 20 sequential round trips to Firestore.
+    await Promise.all([
+      ensureStore(STORAGE.tasks, seedTasks()),
+      ensureStore(STORAGE.approvals, []),
+      ensureStore(STORAGE.advisorFinance, []),
+      ensureStore(STORAGE.officerGoals, seedOfficerGoals()),
+      ensureStore(STORAGE.agendas, []),
+      ensureStore(STORAGE.yearPlan, []),
+      ensureStore(STORAGE.mentorship, []),
+      ensureStore(STORAGE.awards, seedAwards()),
+      ensureStore(STORAGE.historianStats, { membersRecruited: 0, competitiveParticipants: 0, awardsWon: 0, manualServiceHours: 0, updatedAt: todayIso() }),
+      ensureStore(STORAGE.birthdays, []),
+      ensureStore(STORAGE.prTasks, []),
+      ensureStore(STORAGE.articles, []),
+      ensureStore(STORAGE.minutes, []),
+      ensureStore(STORAGE.socialChapters, seedSocialChapters()),
+      ensureStore(STORAGE.aiRuns, {}),
+      ensureStore(STORAGE.fundraising, []),
+      ensureStore(STORAGE.historianRelay, { amount: 0, relayedAt: '', source: '' }),
+      ensureStore(STORAGE.beacons, []),
+      ensureStore(STORAGE.availability, []),
+      ensureStore(STORAGE.scans, [])
+    ]);
   }
 
   async function getAllFinanceRows() {
-    const manualFinance = await readStore('fbla-finance-manual-rows-v1', []);
-    const rawAdvisorRows = await readStore(STORAGE.advisorFinance, []);
+    // Treasurer line items saved on the Finance Tracker page live in this same shared document.
+    const [storedManual, storedAdvisor] = await Promise.all([
+      readStore('fbla-finance-manual-rows-v1', []),
+      readStore(STORAGE.advisorFinance, [])
+    ]);
+    const manualFinance = Array.isArray(storedManual) ? storedManual : [];
+    const rawAdvisorRows = Array.isArray(storedAdvisor) ? storedAdvisor : [];
     const advisorRows = rawAdvisorRows.map(row => ({
       'Event Name': row.title || row.category || 'Advisor transaction',
       Date: row.date,
@@ -573,19 +631,74 @@
     await renderActiveTab();
   }
 
-  async function renderActiveTab() {
+  let renderSequence = 0;
+
+  async function renderActiveTab(options = {}) {
     const tab = tabDefinitions().find(item => item.id === state.activeTab);
     const panel = document.getElementById('workspacePanel');
     if (!panel) return;
-    
-    panel.innerHTML = '<div class="panel"><p>Loading data from Firestore...</p></div>';
-    
+
+    // Tab renders are async; if the officer clicks another tab (or a live update arrives) before
+    // this one finishes, only the newest render is allowed to paint the panel.
+    const sequence = ++renderSequence;
+    if (!options.quiet) panel.innerHTML = '<div class="panel"><p>Loading data from Firestore...</p></div>';
+
     try {
-      panel.innerHTML = tab ? await tab.render() : '<div class="panel"><p>Tab not found.</p></div>';
+      const html = tab ? await tab.render() : '<div class="panel"><p>Tab not found.</p></div>';
+      if (sequence === renderSequence) panel.innerHTML = html;
     } catch (err) {
       console.error("Error rendering tab:", err);
-      panel.innerHTML = '<div class="panel"><p>Error loading tab data.</p></div>';
+      if (sequence === renderSequence) panel.innerHTML = '<div class="panel"><p>Error loading tab data.</p></div>';
     }
+  }
+
+  // --- LIVE UPDATES FROM OTHER OFFICERS ---
+  // When another officer saves shared data, refresh the open tab, but never while this officer is
+  // in the middle of typing into a form on it (that would wipe what they typed).
+  let pendingLiveRefresh = false;
+  let liveRefreshTimer = null;
+
+  function panelHasUnsavedInput(panel) {
+    if (!panel) return false;
+    if (panel.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return true;
+    return [...panel.querySelectorAll('form[data-form] input, form[data-form] textarea, form[data-form] select, [data-response-for]')].some(field => {
+      if (field.type === 'hidden' || field.type === 'submit' || field.type === 'button') return false;
+      if (field.tagName === 'SELECT') {
+        const options = [...field.options];
+        const defaultIndex = Math.max(options.findIndex(option => option.defaultSelected), 0);
+        return options.length > 0 && field.selectedIndex !== defaultIndex;
+      }
+      if (field.type === 'checkbox' || field.type === 'radio') return field.checked !== field.defaultChecked;
+      return field.value !== field.defaultValue;
+    });
+  }
+
+  function scheduleLiveRefresh() {
+    clearTimeout(liveRefreshTimer);
+    liveRefreshTimer = setTimeout(async () => {
+      const panel = document.getElementById('workspacePanel');
+      if (panelHasUnsavedInput(panel)) {
+        pendingLiveRefresh = true;
+        return;
+      }
+      pendingLiveRefresh = false;
+      await renderActiveTab({ quiet: true });
+      await renderNotices();
+    }, 250);
+  }
+
+  function startLiveUpdates() {
+    if (!SharedStore || typeof SharedStore.subscribe !== 'function') return;
+    SharedStore.subscribe(null, () => scheduleLiveRefresh());
+    const panel = document.getElementById('workspacePanel');
+    if (panel) {
+      panel.addEventListener('focusout', () => {
+        if (pendingLiveRefresh) setTimeout(scheduleLiveRefresh, 50);
+      });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && pendingLiveRefresh) scheduleLiveRefresh();
+    });
   }
 
   function renderPortalTab(title, href, description) {
@@ -1225,7 +1338,10 @@
 
   async function renderCrossChapterCollaboration() {
     const chapters = await readStore(STORAGE.socialChapters, []);
-    const currentIndex = Number(localStorage.getItem('fbla-social-current-chapter-index') || 0) % Math.max(chapters.length, 1);
+    // The queue position is shared so every officer sees the same "This Month" chapter.
+    const legacyIndex = Number(localStorage.getItem('fbla-social-current-chapter-index') || 0);
+    const sharedIndex = Number(await readStore(SOCIAL_INDEX_KEY, legacyIndex)) || 0;
+    const currentIndex = sharedIndex % Math.max(chapters.length, 1);
     const featured = chapters[currentIndex];
     return `
       <div class="panel">
@@ -1408,6 +1524,7 @@
 
     let text = '';
     let countedRun = false;
+    let capReached = false;
 
     if (apiKey) {
       try {
@@ -1459,12 +1576,22 @@
       countedRun = true;
     }
 
-    if (countedRun) {
-      entry.count += 1;
-    }
-    entry.outputs.push({ createdAt: new Date().toLocaleString(), prompt, text });
-    runs[key] = entry;
-    await writeStore(STORAGE.aiRuns, runs);
+    // Save against the latest shared value (another officer may have run the other engine while
+    // this request was in flight) and re-check the monthly cap at save time.
+    await updateStore(STORAGE.aiRuns, {}, latestRuns => {
+      const runsByKey = latestRuns && typeof latestRuns === 'object' && !Array.isArray(latestRuns) ? latestRuns : {};
+      const latestEntry = runsByKey[key] || { count: 0, outputs: [] };
+      if (!Array.isArray(latestEntry.outputs)) latestEntry.outputs = [];
+      if (countedRun && latestEntry.count >= cap) {
+        capReached = true;
+        return runsByKey;
+      }
+      if (countedRun) latestEntry.count = (Number(latestEntry.count) || 0) + 1;
+      latestEntry.outputs.push({ createdAt: new Date().toLocaleString(), prompt, text });
+      runsByKey[key] = latestEntry;
+      return runsByKey;
+    });
+    if (capReached) alert(`Monthly limit of ${cap} runs reached for ${key}.`);
   }
 
   function localAiFallback(kind) {
@@ -1505,102 +1632,83 @@
       const type = form.dataset.form;
       const data = formObject(form);
       
+      // Each save appends to (or edits) the latest shared copy inside a transaction, so entries
+      // made by other officers at the same time are never dropped.
+      const appendTo = (key, records) => appendStore(key, records);
+      let saved = true;
+
       if (type === 'advisorRequest') {
-        const requests = await readStore(STORAGE.approvals, []);
-        requests.push({ id: uid('approval'), requesterEmail: state.user.email, requesterName: state.user.name, requesterRole: state.activeView, title: data.title, type: data.type, amount: data.amount, neededBy: data.neededBy, details: data.details, status: 'Pending', advisorNote: '', submittedAt: todayIso() });
-        await writeStore(STORAGE.approvals, requests);
+        saved = await appendTo(STORAGE.approvals, { id: uid('approval'), requesterEmail: state.user.email, requesterName: state.user.name, requesterRole: state.activeView, title: data.title, type: data.type, amount: data.amount, neededBy: data.neededBy, details: data.details, status: 'Pending', advisorNote: '', submittedAt: todayIso() });
       }
       if (type === 'beacon') {
-        const beacons = await readStore(STORAGE.beacons, []);
-        beacons.push({ id: uid('beacon'), officerEmail: state.user.email, officerName: state.user.name, officerRole: state.activeView, title: data.title, urgency: data.urgency, contact: data.contact, details: data.details, active: true, claimedBy: '', createdAt: todayIso() });
-        await writeStore(STORAGE.beacons, beacons);
+        saved = await appendTo(STORAGE.beacons, { id: uid('beacon'), officerEmail: state.user.email, officerName: state.user.name, officerRole: state.activeView, title: data.title, urgency: data.urgency, contact: data.contact, details: data.details, active: true, claimedBy: '', createdAt: todayIso() });
       }
       if (type === 'task') {
-        const tasks = await readStore(STORAGE.tasks, []);
-        tasks.push({ id: uid('task'), role: state.activeView, title: data.title, goal: data.goal, status: data.status, updatedAt: todayIso() });
-        await writeStore(STORAGE.tasks, tasks);
+        saved = await appendTo(STORAGE.tasks, { id: uid('task'), role: state.activeView, title: data.title, goal: data.goal, status: data.status, updatedAt: todayIso() });
       }
       if (type === 'advisorFinance') {
-        const rows = await readStore(STORAGE.advisorFinance, []);
-        rows.push({ id: uid('finance'), ...data, createdAt: todayIso() });
-        await writeStore(STORAGE.advisorFinance, rows);
+        saved = await appendTo(STORAGE.advisorFinance, { id: uid('finance'), ...data, createdAt: todayIso() });
       }
       if (type === 'officerGoal') {
-        const goals = await readStore(STORAGE.officerGoals, {});
-        goals[data.role] = { target: data.target, owner: roleLabel(data.role), updatedAt: todayIso() };
-        await writeStore(STORAGE.officerGoals, goals);
+        saved = await updateStore(STORAGE.officerGoals, {}, goals => {
+          const map = goals && typeof goals === 'object' && !Array.isArray(goals) ? goals : {};
+          map[data.role] = { target: data.target, owner: roleLabel(data.role), updatedAt: todayIso() };
+          return map;
+        });
       }
       if (type === 'agenda') {
-        const rows = await readStore(STORAGE.agendas, []);
-        rows.push({ id: uid('agenda'), ...data, createdAt: todayIso() });
-        await writeStore(STORAGE.agendas, rows);
+        saved = await appendTo(STORAGE.agendas, { id: uid('agenda'), ...data, createdAt: todayIso() });
       }
       if (type === 'yearPlan') {
-        const rows = await readStore(STORAGE.yearPlan, []);
-        rows.push({ id: uid('year'), ...data, createdAt: todayIso() });
-        await writeStore(STORAGE.yearPlan, rows);
+        saved = await appendTo(STORAGE.yearPlan, { id: uid('year'), ...data, createdAt: todayIso() });
       }
       if (type === 'mentorship' || type === 'mentorshipCheckin') {
-        const rows = await readStore(STORAGE.mentorship, []);
-        rows.push({ id: uid('mentor'), ...data, freshmanEmail: type === 'mentorshipCheckin' ? state.user.email : '', updatedBy: state.user.email, createdAt: todayIso() });
-        await writeStore(STORAGE.mentorship, rows);
+        saved = await appendTo(STORAGE.mentorship, { id: uid('mentor'), ...data, freshmanEmail: type === 'mentorshipCheckin' ? state.user.email : '', updatedBy: state.user.email, createdAt: todayIso() });
       }
       if (type === 'award') {
-        const rows = await readStore(STORAGE.awards, []);
-        rows.push({ id: uid('award'), ...data, createdAt: todayIso() });
-        await writeStore(STORAGE.awards, rows);
+        saved = await appendTo(STORAGE.awards, { id: uid('award'), ...data, createdAt: todayIso() });
       }
       if (type === 'fundraising') {
-        const rows = await readStore(STORAGE.fundraising, []);
-        rows.push({ id: uid('fund'), ...data, createdAt: todayIso() });
-        await writeStore(STORAGE.fundraising, rows);
+        saved = await appendTo(STORAGE.fundraising, { id: uid('fund'), ...data, createdAt: todayIso() });
       }
       if (type === 'monthlyAi') {
         await runAiRequest(form, form.dataset.kind);
       }
       if (type === 'historianStats') {
-        await writeStore(STORAGE.historianStats, { ...data, updatedAt: todayIso() });
+        saved = await writeStore(STORAGE.historianStats, { ...data, updatedAt: todayIso() });
       }
       if (type === 'birthday') {
-        const rows = await readStore(STORAGE.birthdays, []);
-        rows.push({ id: uid('birthday'), ...data });
-        await writeStore(STORAGE.birthdays, rows);
+        saved = await appendTo(STORAGE.birthdays, { id: uid('birthday'), ...data });
       }
       if (type === 'birthdayCsv') {
-        const rows = await readStore(STORAGE.birthdays, []);
+        const imported = [];
         String(data.csv || '').split(/\r?\n/).forEach(line => {
           const [name, birthday] = line.split(',').map(item => String(item || '').trim());
-          if (name && birthday) rows.push({ id: uid('birthday'), name, birthday });
+          if (name && birthday) imported.push({ id: uid('birthday'), name, birthday });
         });
-        await writeStore(STORAGE.birthdays, rows);
+        if (imported.length) {
+          saved = await appendTo(STORAGE.birthdays, imported);
+        }
       }
       if (type === 'prTask') {
-        const rows = await readStore(STORAGE.prTasks, []);
-        rows.push({ id: uid('pr'), ...data, createdAt: todayIso() });
-        await writeStore(STORAGE.prTasks, rows);
+        saved = await appendTo(STORAGE.prTasks, { id: uid('pr'), ...data, createdAt: todayIso() });
       }
       if (type === 'article') {
         const outletScores = { Texan: 85, 'National publication': 100, 'Cougar News': 65, 'Local paper': 75, Magazine: 70, Website: 55, Other: 40 };
-        const rows = await readStore(STORAGE.articles, []);
-        rows.push({ id: uid('article'), ...data, impact: outletScores[data.outlet] || 40, createdAt: todayIso() });
-        await writeStore(STORAGE.articles, rows);
+        saved = await appendTo(STORAGE.articles, { id: uid('article'), ...data, impact: outletScores[data.outlet] || 40, createdAt: todayIso() });
       }
       if (type === 'minutes') {
-        const rows = await readStore(STORAGE.minutes, []);
-        rows.push({ id: uid('minutes'), ...data, createdAt: todayIso() });
-        await writeStore(STORAGE.minutes, rows);
+        saved = await appendTo(STORAGE.minutes, { id: uid('minutes'), ...data, createdAt: todayIso() });
       }
       if (type === 'qrScan') {
-        const rows = await readStore(STORAGE.scans, []);
-        rows.push({ id: uid('scan'), ...data, scannedBy: state.user.email, scannedAt: new Date().toISOString() });
-        await writeStore(STORAGE.scans, rows);
+        saved = await appendTo(STORAGE.scans, { id: uid('scan'), ...data, scannedBy: state.user.email, scannedAt: new Date().toISOString() });
       }
       if (type === 'availability') {
-        const rows = await readStore(STORAGE.availability, []);
-        rows.push({ id: uid('available'), email: state.user.email, name: state.user.name, ...data, updatedAt: new Date().toISOString() });
-        await writeStore(STORAGE.availability, rows);
+        saved = await appendTo(STORAGE.availability, { id: uid('available'), email: state.user.email, name: state.user.name, ...data, updatedAt: new Date().toISOString() });
       }
-      
+
+      // Keep what the officer typed if the save failed, so nothing has to be re-entered.
+      if (saved === null) return;
       form.reset();
       await renderActiveTab();
       await renderNotices();
@@ -1617,51 +1725,59 @@
         else document.getElementById('requestTitle')?.focus();
       }
       if (action === 'approval-decision') {
-        const rows = await readStore(STORAGE.approvals, []);
-        const item = rows.find(row => row.id === target.dataset.id);
         const note = document.querySelector(`[data-response-for="${target.dataset.id}"]`)?.value || '';
-        if (item) {
-          item.status = target.dataset.status;
-          item.advisorNote = note;
-          item.decidedAt = todayIso();
-          item.decidedBy = state.user.email;
-          await writeStore(STORAGE.approvals, rows);
-        }
+        await updateStore(STORAGE.approvals, [], rows => {
+          const list = Array.isArray(rows) ? rows : [];
+          const item = list.find(row => row.id === target.dataset.id);
+          if (item) {
+            item.status = target.dataset.status;
+            item.advisorNote = note;
+            item.decidedAt = todayIso();
+            item.decidedBy = state.user.email;
+          }
+          return list;
+        });
         await renderActiveTab();
         await renderNotices();
       }
       if (action === 'beacon-close') {
-        const rows = await readStore(STORAGE.beacons, []);
-        const item = rows.find(row => row.id === target.dataset.id);
-        if (item) {
-          item.active = false;
-          await writeStore(STORAGE.beacons, rows);
-        }
+        await updateStore(STORAGE.beacons, [], rows => {
+          const list = Array.isArray(rows) ? rows : [];
+          const item = list.find(row => row.id === target.dataset.id);
+          if (item) item.active = false;
+          return list;
+        });
         await renderActiveTab();
         await renderNotices();
       }
       if (action === 'claim-beacon') {
-        const rows = await readStore(STORAGE.beacons, []);
-        const item = rows.find(row => row.id === target.dataset.id);
-        if (item) {
-          item.claimedBy = state.user.name;
-          await writeStore(STORAGE.beacons, rows);
-        }
+        // Only the first Freshman Ambassador to claim a beacon gets it, even if two click at once.
+        let alreadyClaimedBy = '';
+        await updateStore(STORAGE.beacons, [], rows => {
+          const list = Array.isArray(rows) ? rows : [];
+          const item = list.find(row => row.id === target.dataset.id);
+          if (item && item.claimedBy && item.claimedBy !== state.user.name) alreadyClaimedBy = item.claimedBy;
+          else if (item) item.claimedBy = state.user.name;
+          return list;
+        });
+        if (alreadyClaimedBy) alert(`This beacon was already claimed by ${alreadyClaimedBy}.`);
         await renderActiveTab();
       }
       if (action === 'task-status') {
-        const rows = await readStore(STORAGE.tasks, []);
-        const item = rows.find(row => row.id === target.dataset.id && row.role === state.activeView);
-        if (item) {
-          item.status = target.dataset.status;
-          item.updatedAt = todayIso();
-          await writeStore(STORAGE.tasks, rows);
-        }
+        await updateStore(STORAGE.tasks, [], rows => {
+          const list = Array.isArray(rows) ? rows : [];
+          const item = list.find(row => row.id === target.dataset.id && row.role === state.activeView);
+          if (item) {
+            item.status = target.dataset.status;
+            item.updatedAt = todayIso();
+          }
+          return list;
+        });
         await renderActiveTab();
       }
       if (action === 'task-edit') {
         const rows = await readStore(STORAGE.tasks, []);
-        const item = rows.find(row => row.id === target.dataset.id && row.role === state.activeView);
+        const item = (Array.isArray(rows) ? rows : []).find(row => row.id === target.dataset.id && row.role === state.activeView);
         if (item) {
           const title = window.prompt('Edit task title:', item.title || '');
           if (title === null) return;
@@ -1669,19 +1785,26 @@
           if (goal === null) return;
           const status = window.prompt('Edit status (Open, In Progress, Complete):', item.status || 'Open');
           if (status === null) return;
-          item.title = title.trim() || item.title;
-          item.goal = goal.trim();
-          item.status = ['Open', 'In Progress', 'Complete'].includes(status.trim()) ? status.trim() : item.status;
-          item.updatedAt = todayIso();
-          await writeStore(STORAGE.tasks, rows);
+          // Apply the edit to the latest shared copy so other officers' task changes are kept.
+          await updateStore(STORAGE.tasks, [], latest => {
+            const list = Array.isArray(latest) ? latest : [];
+            const current = list.find(row => row.id === target.dataset.id && row.role === state.activeView);
+            if (current) {
+              current.title = title.trim() || current.title;
+              current.goal = goal.trim();
+              current.status = ['Open', 'In Progress', 'Complete'].includes(status.trim()) ? status.trim() : current.status;
+              current.updatedAt = todayIso();
+            }
+            return list;
+          });
         }
         await renderActiveTab();
       }
       if (action === 'task-delete') {
         const rows = await readStore(STORAGE.tasks, []);
-        const item = rows.find(row => row.id === target.dataset.id && row.role === state.activeView);
+        const item = (Array.isArray(rows) ? rows : []).find(row => row.id === target.dataset.id && row.role === state.activeView);
         if (item && window.confirm(`Delete task "${item.title}"?`)) {
-          await writeStore(STORAGE.tasks, rows.filter(row => row.id !== target.dataset.id));
+          await updateStore(STORAGE.tasks, [], latest => (Array.isArray(latest) ? latest : []).filter(row => row.id !== target.dataset.id));
         }
         await renderActiveTab();
       }
@@ -1691,15 +1814,16 @@
       }
       if (action === 'social-next') {
         const chapters = await readStore(STORAGE.socialChapters, []);
-        const current = Number(localStorage.getItem('fbla-social-current-chapter-index') || 0);
-        localStorage.setItem('fbla-social-current-chapter-index', String((current + 1) % Math.max(chapters.length, 1)));
+        const legacyIndex = Number(localStorage.getItem('fbla-social-current-chapter-index') || 0);
+        const next = await updateStore(SOCIAL_INDEX_KEY, legacyIndex, current => ((Number(current) || 0) + 1) % Math.max(chapters.length, 1));
+        if (next !== null) localStorage.setItem('fbla-social-current-chapter-index', String(next));
         await renderActiveTab();
       }
       if (action === 'relay-fundraising') {
         const rows = await readStore(STORAGE.fundraising, []);
         const net = rows.reduce((sum, row) => sum + Number(row.revenue || 0) - Number(row.cost || 0), 0);
-        await writeStore(STORAGE.historianRelay, { amount: net, relayedAt: new Date().toISOString(), source: state.user.email });
-        alert('Net fundraising amount relayed to Historian successfully.');
+        const relayed = await writeStore(STORAGE.historianRelay, { amount: net, relayedAt: new Date().toISOString(), source: state.user.email });
+        if (relayed !== null) alert('Net fundraising amount relayed to Historian successfully.');
       }
       if (action === 'export-fundraising') {
         const rows = await readStore(STORAGE.fundraising, []);
@@ -1733,9 +1857,12 @@
   }
 
   // --- INITIALIZATION ---
+  let workspaceStarted = false;
+
   async function startWorkspace(currentUser) {
+    if (workspaceStarted || !currentUser) return;
+    workspaceStarted = true;
     state.user = currentUser;
-    if (!state.user) return;
 
     state.activeView = typeof Auth.getActiveView === 'function' ? Auth.getActiveView(state.user) : state.user.role;
 
@@ -1751,6 +1878,7 @@
     }
 
     await renderWorkspaceShell();
+    startLiveUpdates();
   }
 
   function init() {

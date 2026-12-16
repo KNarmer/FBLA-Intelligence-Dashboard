@@ -1,10 +1,45 @@
 const FBLA_FINANCE = window.FBLADashboardData;
 const FINANCE_STORAGE_KEY = 'fbla-finance-manual-rows-v1';
+const FINANCE_SHARED_STORE = window.FBLAAuth?.store || null;
+
+function readLegacyFinanceRows() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(FINANCE_STORAGE_KEY) || '[]');
+    return Array.isArray(rows) ? rows : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+// Manual line items are shared through Firestore so every officer (and the Treasurer and Advisor
+// workspace tabs) sees the same ledger. Rows only come back as plain data, so rebuild the date fields.
+function hydrateFinanceRow(row) {
+  const date = FBLA_FINANCE.parseRecordDate ? FBLA_FINANCE.parseRecordDate(row.Date, row._sourceYearKey) : null;
+  const validDate = date && !Number.isNaN(date.getTime()) ? date : null;
+  return {
+    ...row,
+    _date: validDate,
+    _sortDate: validDate ? validDate.getTime() : Number.MAX_SAFE_INTEGER
+  };
+}
+
+function financeRowKey(row) {
+  return row._id || [row._eventKey, row.Category, row.TotalCost, row.CoveredAmount, row.Notes, row.FundingSource].join('|');
+}
+
+function storableFinanceRow(row) {
+  const { _date, ...rest } = row;
+  return { ...rest, _sortDate: Number.isFinite(rest._sortDate) && rest._sortDate !== Number.MAX_SAFE_INTEGER ? rest._sortDate : null };
+}
+
+function escapeAttr(value) {
+  return String(value ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
 const financeState = {
   allEvents: [],
   baseFinanceRows: [],
-  manualFinanceRows: JSON.parse(localStorage.getItem(FINANCE_STORAGE_KEY) || '[]'),
+  manualFinanceRows: readLegacyFinanceRows().map(hydrateFinanceRow),
   activeYear: 'all',
   activeType: 'All',
   charts: {},
@@ -48,7 +83,11 @@ function buildManualRows() {
   const eventType = selectedEvent?.['Event Type'] || document.getElementById('draftEventType').value.trim() || 'Custom';
   const fundingSource = document.getElementById('draftFundingSource').value.trim();
   const memberCount = Number(document.getElementById('draftMemberCount').value) || selectedEvent?.Attendance || 0;
-  const sortDate = eventDate ? new Date(eventDate).getTime() : Number.MAX_SAFE_INTEGER;
+  // Event dates like "9/3" have no year; use the event's own parsed date (or the school year) so
+  // they sort and filter into the right year instead of being read as the year 2001.
+  const parsedDate = selectedEvent?._date || (FBLA_FINANCE.parseRecordDate ? FBLA_FINANCE.parseRecordDate(eventDate, yearKey) : null);
+  const sortDate = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.getTime() : Number.MAX_SAFE_INTEGER;
+  const entryId = `finance-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
   return financeState.draftItems
     .map(item => {
@@ -59,6 +98,7 @@ function buildManualRows() {
       const coveredAmount = Number(item.coveredAmount) || 0;
       if (!eventName || !totalCost) return null;
       return {
+        _id: `${entryId}-${item.id}`,
         'Event Name': eventName,
         Date: eventDate,
         Category: item.category || 'General',
@@ -72,8 +112,8 @@ function buildManualRows() {
         Notes: item.notes || '',
         _sourceYearKey: yearKey,
         _sourceLabel: sourceLabel,
-        _date: eventDate ? new Date(eventDate) : null,
-        _sortDate: Number.isNaN(sortDate) ? Number.MAX_SAFE_INTEGER : sortDate,
+        _date: sortDate === Number.MAX_SAFE_INTEGER ? null : new Date(sortDate),
+        _sortDate: sortDate,
         LinkedEventType: eventType,
         LinkedAttendance: selectedEvent?.Attendance || memberCount,
         EffectiveMemberCount: memberCount,
@@ -133,12 +173,12 @@ function renderDraftItems() {
   document.getElementById('draftLineItems').innerHTML = financeState.draftItems.map((item, index) => `
     <div class="draft-item" data-id="${item.id}">
       <div class="feature-grid">
-        <div class="filter-group"><label>Category</label><input data-field="category" value="${item.category}"></div>
-        <div class="filter-group"><label>Quantity</label><input data-field="quantity" type="number" min="0" step="1" value="${item.quantity}"></div>
-        <div class="filter-group"><label>Unit Cost</label><input data-field="unitCost" type="number" min="0" step="0.01" value="${item.unitCost}"></div>
-        <div class="filter-group"><label>Fixed Total</label><input data-field="totalCost" type="number" min="0" step="0.01" value="${item.totalCost}"></div>
-        <div class="filter-group"><label>Covered Amount</label><input data-field="coveredAmount" type="number" min="0" step="0.01" value="${item.coveredAmount}"></div>
-        <div class="filter-group"><label>Notes</label><input data-field="notes" value="${item.notes}"></div>
+        <div class="filter-group"><label>Category</label><input data-field="category" value="${escapeAttr(item.category)}"></div>
+        <div class="filter-group"><label>Quantity</label><input data-field="quantity" type="number" min="0" step="1" value="${escapeAttr(item.quantity)}"></div>
+        <div class="filter-group"><label>Unit Cost</label><input data-field="unitCost" type="number" min="0" step="0.01" value="${escapeAttr(item.unitCost)}"></div>
+        <div class="filter-group"><label>Fixed Total</label><input data-field="totalCost" type="number" min="0" step="0.01" value="${escapeAttr(item.totalCost)}"></div>
+        <div class="filter-group"><label>Covered Amount</label><input data-field="coveredAmount" type="number" min="0" step="0.01" value="${escapeAttr(item.coveredAmount)}"></div>
+        <div class="filter-group"><label>Notes</label><input data-field="notes" value="${escapeAttr(item.notes)}"></div>
       </div>
       <div class="draft-item-actions">
         <span class="small-note" data-role="line-total">Line total: ${money(Number(item.totalCost) || ((Number(item.quantity) || 0) * (Number(item.unitCost) || 0)))}</span>
@@ -258,6 +298,58 @@ function renderFinancePage() {
   renderTables(rows);
 }
 
+// Refresh totals, charts, and tables without rebuilding the draft form (used for live updates so
+// an officer typing a new line item does not lose focus or input).
+function renderFinanceResults() {
+  const rows = financeRows();
+  renderMetrics(rows);
+  renderRecommendations(rows);
+  renderCharts(rows);
+  renderTables(rows);
+}
+
+function applySharedFinanceRows(rows) {
+  financeState.manualFinanceRows = (Array.isArray(rows) ? rows : []).map(hydrateFinanceRow);
+}
+
+// Load the shared ledger, move any rows that were only saved in this browser into it (once), and
+// keep the page in sync when another officer adds a line item.
+async function connectSharedFinance() {
+  if (!FINANCE_SHARED_STORE || !window.FBLAAuth?.ready) return;
+  await window.FBLAAuth.ready();
+
+  const legacyRows = readLegacyFinanceRows();
+  let shared;
+  if (legacyRows.length) {
+    try {
+      shared = await FINANCE_SHARED_STORE.update(FINANCE_STORAGE_KEY, [], current => {
+        const list = Array.isArray(current) ? current : [];
+        const known = new Set(list.map(financeRowKey));
+        legacyRows.forEach(row => {
+          if (!known.has(financeRowKey(row))) list.push(storableFinanceRow(row));
+        });
+        return list;
+      });
+      localStorage.setItem(`${FINANCE_STORAGE_KEY}-migrated-backup`, JSON.stringify(legacyRows));
+      localStorage.removeItem(FINANCE_STORAGE_KEY);
+    } catch (error) {
+      console.error('Could not move this browser\'s finance rows to the shared ledger:', error);
+      shared = await FINANCE_SHARED_STORE.read(FINANCE_STORAGE_KEY, []);
+      shared = [...(Array.isArray(shared) ? shared : []), ...legacyRows.map(storableFinanceRow)];
+    }
+  } else {
+    shared = await FINANCE_SHARED_STORE.read(FINANCE_STORAGE_KEY, []);
+  }
+
+  applySharedFinanceRows(shared);
+  renderFinanceResults();
+
+  FINANCE_SHARED_STORE.subscribe([FINANCE_STORAGE_KEY], async () => {
+    applySharedFinanceRows(await FINANCE_SHARED_STORE.read(FINANCE_STORAGE_KEY, []));
+    renderFinanceResults();
+  });
+}
+
 function resetDraft() {
   financeState.draftItems = [createDraftItem()];
   document.getElementById('financeEventSelect').value = '';
@@ -309,18 +401,36 @@ async function initializeFinancePage() {
 
   document.getElementById('clearFinanceDraft').onclick = () => resetDraft();
 
-  document.getElementById('saveFinanceEntry').onclick = () => {
+  document.getElementById('saveFinanceEntry').onclick = async () => {
     const rows = buildManualRows();
     if (!rows.length) return;
-    financeState.manualFinanceRows = FBLA_FINANCE.computeFinanceMetrics([...financeState.manualFinanceRows, ...rows], financeState.allEvents);
-    localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify(financeState.manualFinanceRows));
-    resetDraft();
-    renderFinancePage();
+    const newRows = FBLA_FINANCE.computeFinanceMetrics(rows, financeState.allEvents);
+
+    if (!FINANCE_SHARED_STORE) {
+      financeState.manualFinanceRows = [...financeState.manualFinanceRows, ...newRows];
+      localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify(financeState.manualFinanceRows.map(storableFinanceRow)));
+      resetDraft();
+      renderFinancePage();
+      return;
+    }
+
+    try {
+      // Server-side append, so line items saved by two officers at once are both kept.
+      await FINANCE_SHARED_STORE.append(FINANCE_STORAGE_KEY, newRows.map(storableFinanceRow));
+      applySharedFinanceRows(await FINANCE_SHARED_STORE.read(FINANCE_STORAGE_KEY, []));
+      resetDraft();
+      renderFinancePage();
+    } catch (error) {
+      console.error('Finance entry save failed:', error);
+      window.alert('This line item was not saved because the shared ledger could not be reached. Your draft is still here; try saving again.');
+    }
   };
 
   ['draftMemberCount', 'draftFundingSource', 'draftEventType', 'draftCustomName', 'draftCustomDate'].forEach(id => {
     document.getElementById(id).oninput = () => renderDraftSummary();
   });
+
+  connectSharedFinance().catch(error => console.error('Shared finance ledger unavailable:', error));
 }
 
 initializeFinancePage();

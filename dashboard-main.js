@@ -6,8 +6,25 @@ const state = {
   activeType: 'All',
   sortBy: 'date',
   charts: {},
-  goals: JSON.parse(localStorage.getItem('fbla-goals') || '{}')
+  goals: readLocalGoals(),
+  configGoals: {}
 };
+
+const GOALS_STORE_KEY = 'fbla-dashboard-goals-v1';
+
+function readLocalGoals() {
+  try {
+    const goals = JSON.parse(localStorage.getItem('fbla-goals') || '{}');
+    return goals && typeof goals === 'object' && !Array.isArray(goals) ? goals : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+// Goals saved by an officer take priority, then the targets in data-sources.json, then defaults.
+function effectiveGoals() {
+  return { ...FBLA.DEFAULT_CONFIG.goals, ...state.configGoals, ...state.goals };
+}
 
 function getVisibleEvents() {
   return FBLA.filterEvents(state.allEvents, {
@@ -85,7 +102,8 @@ function renderAlerts(events) {
 }
 
 function renderGoals(events) {
-  const goals = FBLA.buildGoalTracking(events, state.goals);
+  const targets = effectiveGoals();
+  const goals = FBLA.buildGoalTracking(events, targets);
   document.getElementById('goalGrid').innerHTML = goals.map(goal => `
     <div class="goal-card">
       <div class="section-label">${goal.label}</div>
@@ -95,10 +113,10 @@ function renderGoals(events) {
     </div>
   `).join('');
 
-  document.getElementById('goalAttendance').value = state.goals.averageAttendance || FBLA.DEFAULT_CONFIG.goals.averageAttendance;
-  document.getElementById('goalQuality').value = state.goals.averageQualityScore || FBLA.DEFAULT_CONFIG.goals.averageQualityScore;
-  document.getElementById('goalRetention').value = state.goals.averageRetentionScore || FBLA.DEFAULT_CONFIG.goals.averageRetentionScore;
-  document.getElementById('goalEvents').value = state.goals.totalEvents || FBLA.DEFAULT_CONFIG.goals.totalEvents;
+  document.getElementById('goalAttendance').value = targets.averageAttendance;
+  document.getElementById('goalQuality').value = targets.averageQualityScore;
+  document.getElementById('goalRetention').value = targets.averageRetentionScore;
+  document.getElementById('goalEvents').value = targets.totalEvents;
 }
 
 function upsertChart(key, elementId, config) {
@@ -511,8 +529,33 @@ function renderAll() {
   renderEventLibrary(events);
 }
 
+// Goals are shared across officers through Firestore so everyone tracks the same targets.
+async function connectSharedGoals() {
+  const store = window.FBLAAuth?.store;
+  if (!store || !window.FBLAAuth?.ready) return;
+  await window.FBLAAuth.ready();
+  const localGoals = readLocalGoals();
+  let shared = await store.read(GOALS_STORE_KEY, null);
+  if (!shared && Object.keys(localGoals).length) {
+    // First officer to open the dashboard after this update shares the goals they had saved.
+    shared = await store.ensure(GOALS_STORE_KEY, localGoals);
+  }
+  if (shared && typeof shared === 'object') {
+    state.goals = shared;
+    renderGoals(getVisibleEvents());
+  }
+  store.subscribe([GOALS_STORE_KEY], async () => {
+    const latest = await store.read(GOALS_STORE_KEY, null);
+    if (latest && typeof latest === 'object') {
+      state.goals = latest;
+      renderGoals(getVisibleEvents());
+    }
+  });
+}
+
 async function initializeDashboard() {
   const data = await FBLA.loadAllData();
+  state.configGoals = data.config?.goals || {};
   state.allEvents = data.events;
   populateFilters(data.years, data.events);
   renderStatus(data.sources);
@@ -521,24 +564,38 @@ async function initializeDashboard() {
   document.getElementById('yearSelect').onchange = event => { state.activeYear = event.target.value; renderAll(); };
   document.getElementById('monthSelect').onchange = event => { state.activeMonth = event.target.value; renderAll(); };
   document.getElementById('sortSelect').onchange = event => { state.sortBy = event.target.value; renderEventLibrary(getVisibleEvents()); };
-  document.getElementById('saveGoals').onclick = () => {
+  document.getElementById('saveGoals').onclick = async () => {
+    const fallback = { ...FBLA.DEFAULT_CONFIG.goals, ...state.configGoals };
     state.goals = {
-      averageAttendance: Number(document.getElementById('goalAttendance').value) || FBLA.DEFAULT_CONFIG.goals.averageAttendance,
-      averageQualityScore: Number(document.getElementById('goalQuality').value) || FBLA.DEFAULT_CONFIG.goals.averageQualityScore,
-      averageRetentionScore: Number(document.getElementById('goalRetention').value) || FBLA.DEFAULT_CONFIG.goals.averageRetentionScore,
-      totalEvents: Number(document.getElementById('goalEvents').value) || FBLA.DEFAULT_CONFIG.goals.totalEvents
+      averageAttendance: Number(document.getElementById('goalAttendance').value) || fallback.averageAttendance,
+      averageQualityScore: Number(document.getElementById('goalQuality').value) || fallback.averageQualityScore,
+      averageRetentionScore: Number(document.getElementById('goalRetention').value) || fallback.averageRetentionScore,
+      totalEvents: Number(document.getElementById('goalEvents').value) || fallback.totalEvents
     };
     localStorage.setItem('fbla-goals', JSON.stringify(state.goals));
     renderGoals(getVisibleEvents());
+    try {
+      if (window.FBLAAuth?.store) await window.FBLAAuth.store.write(GOALS_STORE_KEY, state.goals);
+    } catch (error) {
+      console.error('Shared goals save failed:', error);
+      window.alert('Goals were saved on this device but could not be shared with other officers. Check your connection and save again.');
+    }
   };
+
+  connectSharedGoals().catch(error => console.error('Shared goals unavailable:', error));
 
   if (data.refreshIntervalMs > 0) {
     window.setInterval(async () => {
-      const refreshed = await FBLA.loadAllData();
-      state.allEvents = refreshed.events;
-      populateFilters(refreshed.years, refreshed.events);
-      renderStatus(refreshed.sources);
-      renderAll();
+      try {
+        const refreshed = await FBLA.loadAllData();
+        state.configGoals = refreshed.config?.goals || state.configGoals;
+        state.allEvents = refreshed.events;
+        populateFilters(refreshed.years, refreshed.events);
+        renderStatus(refreshed.sources);
+        renderAll();
+      } catch (error) {
+        console.error('Scheduled data refresh failed; keeping the last loaded data.', error);
+      }
     }, data.refreshIntervalMs);
   }
 }
